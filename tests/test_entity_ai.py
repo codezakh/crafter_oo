@@ -109,3 +109,122 @@ def test_cow_cannot_move_into_occupied_tile(env_fixture):
 
     # Assert: First cow should not be in the position of the second cow
     assert tuple(cow.pos) != (6, 5)
+
+
+def test_zombie_pursues_player_when_nearby(seeded_env_fixture):
+    """Test that a zombie moves towards the player when in range and within view distance."""
+    env = seeded_env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and zombie within view distance with clear path
+    player_utils.set_player_position(player, (8, 5))  # Within view distance
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    initial_pos = tuple(zombie.pos)
+
+    # Make path between zombie and player clear
+    for x in range(6, 8):
+        world_utils.set_tile_material(world, (x, 5), "grass")
+        world_utils.clear_objects_from_area(world, ((x, 5), (x, 5)))
+
+    # Act: Advance step to trigger zombie update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Zombie should move towards player
+    assert tuple(zombie.pos) != initial_pos
+    assert tuple(zombie.pos)[0] > initial_pos[0]  # Moved right towards player
+
+
+def test_zombie_attacks_adjacent_player(env_fixture):
+    """Test that a zombie attacks an adjacent player."""
+    env = env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and zombie adjacent
+    player_utils.set_player_position(player, (6, 5))
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    zombie.cooldown = 0  # Ensure zombie can attack
+    player_utils.set_player_inventory_item(player, "health", 9)  # Set full health
+    initial_player_health = player.health
+
+    # Act: Advance step to trigger zombie update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Player should take damage and zombie should be on cooldown
+    assertion_utils.assert_player_stat(player, "health", initial_player_health - 2)
+    assert zombie.cooldown == 5
+
+
+@pytest.mark.xfail(
+    reason="Engine update order: player is woken up before zombie attacks, so only 2 damage is applied, not 7."
+)
+def test_zombie_attacks_sleeping_player_for_more_damage(env_fixture):
+    """Test that a zombie deals 7 damage to a sleeping player if attacked in the same tick."""
+    env = env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and zombie adjacent, ensure clean state and within view
+    player_utils.set_player_position(player, (6, 5))
+    player_utils.set_player_sleeping(player, True)
+    player.health = 9  # Set health directly and ensure not previously attacked
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    zombie.cooldown = 0  # Ready to attack
+    initial_player_health = player.health
+
+    # Act: Advance one step to trigger zombie attack
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Player should take 7 damage while sleeping
+    assertion_utils.assert_player_stat(player, "health", initial_player_health - 7)
+    assert zombie.cooldown == 5
+
+
+def test_zombie_cannot_attack_on_cooldown(env_fixture):
+    """Test that a zombie cannot attack while on cooldown."""
+    env = env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and zombie adjacent
+    player_utils.set_player_position(player, (6, 5))
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    zombie.cooldown = 3  # Set cooldown
+    player_utils.set_player_inventory_item(player, "health", 9)  # Set full health
+    initial_player_health = player.health
+
+    # Act: Advance step to trigger zombie update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Player should not take damage and cooldown should decrease
+    assertion_utils.assert_player_stat(player, "health", initial_player_health)
+    assert zombie.cooldown == 2
+
+
+def test_zombie_moves_randomly_when_player_far(seeded_env_fixture):
+    """Test that a zombie moves randomly when player is far (but within view distance for update)."""
+    env = seeded_env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player within view distance but far from zombie
+    player_utils.set_player_position(player, (9, 9))  # Within view distance
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    initial_pos = tuple(zombie.pos)
+
+    # Make surrounding tiles walkable
+    for dx, dy in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
+        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "grass")
+        world_utils.clear_objects_from_area(world, ((5 + dx, 5 + dy), (5 + dx, 5 + dy)))
+
+    # Act: Advance up to 20 steps to give multiple chances to move
+    moved = False
+    for i in range(20):
+        game_utils.advance_steps(env, 1, "noop")
+        if tuple(zombie.pos) != initial_pos:
+            moved = True
+            break
+
+    # Assert: Zombie should have moved from initial position at least once
+    assert moved, "Zombie did not move randomly in 20 steps, which is highly unlikely."
