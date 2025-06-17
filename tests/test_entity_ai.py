@@ -228,3 +228,165 @@ def test_zombie_moves_randomly_when_player_far(seeded_env_fixture):
 
     # Assert: Zombie should have moved from initial position at least once
     assert moved, "Zombie did not move randomly in 20 steps, which is highly unlikely."
+
+
+def test_skeleton_shoots_arrow_at_player(seeded_env_fixture):
+    """Test that a skeleton shoots an arrow at the player when in range."""
+    env = seeded_env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and skeleton within range with clear path
+    player_utils.set_player_position(player, (10, 5))  # Within range
+    skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
+    skeleton.reload = 0  # Ready to shoot
+    world.random = np.random.RandomState(0)  # Force random behavior
+
+    # Make path between skeleton and player clear
+    for x in range(6, 10):
+        world_utils.set_tile_material(world, (x, 5), "grass")
+        world_utils.clear_objects_from_area(world, ((x, 5), (x, 5)))
+
+    # Act: Advance step to trigger skeleton update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Arrow should be created and skeleton should be on cooldown
+    arrow = next((obj for obj in world.objects if isinstance(obj, objects.Arrow)), None)
+    assert arrow is not None
+    assert skeleton.reload == 4
+    assert tuple(arrow.facing) == (1, 0)  # Should face towards player
+
+
+def test_skeleton_flees_when_player_close(seeded_env_fixture):
+    """Test that a skeleton flees when the player is very close."""
+    env = seeded_env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place player and skeleton very close
+    player_utils.set_player_position(player, (6, 5))  # Very close
+    skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
+    world.random = np.random.RandomState(0)  # Force random behavior
+    initial_pos = tuple(skeleton.pos)
+
+    # Make surrounding tiles walkable
+    for dx, dy in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
+        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "grass")
+        world_utils.clear_objects_from_area(world, ((5 + dx, 5 + dy), (5 + dx, 5 + dy)))
+
+    # Act: Advance step to trigger skeleton update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Skeleton should move away from player
+    assert tuple(skeleton.pos) != initial_pos
+    assert skeleton.distance(player.pos) > initial_pos[0] - player.pos[0]
+
+
+def test_arrow_moves_along_facing(env_fixture):
+    """Test that an arrow moves along its facing direction each tick."""
+    env = env_fixture
+    world = env._world
+
+    # Arrange: Place arrow with clear path
+    arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
+    world_utils.set_tile_material(world, (6, 5), "grass")
+    world_utils.clear_objects_from_area(world, ((6, 5), (6, 5)))
+
+    # Act: Advance step to trigger arrow update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Arrow should move one tile in facing direction
+    assert tuple(arrow.pos) == (6, 5)
+    assert not arrow.removed
+
+
+def test_arrow_hits_object_and_deals_damage(env_fixture):
+    """Test that an arrow deals damage to objects it hits."""
+    env = env_fixture
+    world = env._world
+
+    # Arrange: Place arrow and target object
+    arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
+    target = world_utils.add_object_to_world(world, objects.Cow, (6, 5))
+    initial_health = target.health
+
+    # Act: Advance step to trigger arrow update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Arrow should be removed and target should take damage
+    assert arrow.removed
+    assert target.health == initial_health - 2
+
+
+def test_arrow_hits_non_walkable_tile(env_fixture):
+    """Test that an arrow is removed when hitting a non-walkable tile."""
+    env = env_fixture
+    world = env._world
+
+    # Arrange: Place arrow facing a stone wall
+    arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
+    world_utils.set_tile_material(world, (6, 5), "stone")
+
+    # Act: Advance step to trigger arrow update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Arrow should be removed
+    assert arrow.removed
+
+
+def test_plant_grows_and_becomes_ripe(env_fixture):
+    """Test that a plant grows and becomes ripe over time."""
+    env = env_fixture
+    world = env._world
+
+    # Arrange: Place plant on grass
+    world_utils.set_tile_material(world, (5, 5), "grass")
+    plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
+    plant.grown = 0
+
+    # Act: Advance steps to allow growth
+    game_utils.advance_steps(env, 301, "noop")
+
+    # Assert: Plant should be ripe
+    assert plant.grown == 301
+    assert plant.ripe
+
+
+def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
+    """Test that a plant takes damage from adjacent mobs."""
+    env = env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place plant and zombie adjacent
+    world_utils.set_tile_material(world, (5, 5), "grass")
+    world_utils.set_tile_material(world, (5, 6), "grass")
+    plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 6), player)
+    initial_health = plant.health
+
+    # Act: Advance step to trigger zombie update
+    game_utils.advance_steps(env, 1, "noop")
+
+    # Assert: Plant should take damage
+    assert plant.health == initial_health - 1
+
+
+def test_fence_is_inert(env_fixture):
+    """Test that a fence is inert and doesn't change state."""
+    env = env_fixture
+    world = env._world
+
+    # Arrange: Place fence
+    world_utils.set_tile_material(world, (5, 5), "grass")
+    fence = world_utils.add_object_to_world(world, objects.Fence, (5, 5))
+    initial_health = fence.health
+    initial_pos = tuple(fence.pos)
+
+    # Act: Advance several steps
+    game_utils.advance_steps(env, 5, "noop")
+
+    # Assert: Fence state should be unchanged
+    assert fence.health == initial_health
+    assert tuple(fence.pos) == initial_pos
+    assert not fence.removed
