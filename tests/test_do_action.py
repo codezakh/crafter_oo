@@ -253,3 +253,30 @@ def test_do_action_on_enemy_with_sword(env_fixture, sword_type, expected_damage)
     assertion_utils.assert_entity_health(
         zombie, initial_health_zombie - expected_damage
     )
+
+
+def test_do_action_on_object_cow(env_fixture):
+    """Test 'do' action on a cow object."""
+    env = env_fixture
+    player = env._player
+    world = env._world
+
+    # Set up initial state
+    player_utils.set_player_position(player, (5, 5))
+    player_utils.set_player_facing(player, (1, 0))  # Facing right to target (6,5)
+    cow = world_utils.add_object_to_world(world, objects.Cow, (6, 5))
+    initial_health_cow = cow.health
+    player_utils.reset_achievements(player)
+
+    # Perform action
+    action_utils.perform_action(env, "do")
+
+    # Assert results
+    assertion_utils.assert_entity_health(
+        cow, initial_health_cow - 1
+    )  # Base damage is 1
+
+    # If cow dies, check removal and achievement
+    if initial_health_cow <= 1:
+        assertion_utils.assert_object_at_tile(world, (6, 5), None)
+        assertion_utils.assert_achievement_unlocked(player, "defeat_cow")
