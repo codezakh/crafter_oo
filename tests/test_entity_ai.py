@@ -286,11 +286,19 @@ def test_arrow_moves_along_facing(env_fixture):
     """Test that an arrow moves along its facing direction each tick."""
     env = env_fixture
     world = env._world
+    player = env._player
 
-    # Arrange: Place arrow with clear path
+    # Arrange: Place player and arrow with clear path
+    player_utils.set_player_position(player, (4, 5))  # Place player within range
     arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
+    # Ensure the target tile is walkable and empty
     world_utils.set_tile_material(world, (6, 5), "grass")
     world_utils.clear_objects_from_area(world, ((6, 5), (6, 5)))
+
+    # Verify initial state
+    assert tuple(arrow.pos) == (5, 5)
+    assert tuple(arrow.facing) == (1, 0)
+    assert not arrow.removed
 
     # Act: Advance step to trigger arrow update
     game_utils.advance_steps(env, 1, "noop")
@@ -304,11 +312,22 @@ def test_arrow_hits_object_and_deals_damage(env_fixture):
     """Test that an arrow deals damage to objects it hits."""
     env = env_fixture
     world = env._world
+    player = env._player
 
-    # Arrange: Place arrow and target object
+    # Arrange: Place player, arrow and target object
+    player_utils.set_player_position(player, (4, 5))  # Place player within range
+    world_utils.clear_objects_from_area(
+        world, ((5, 5), (5, 5))
+    )  # Ensure (5,5) is empty
     arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
     target = world_utils.add_object_to_world(world, objects.Cow, (6, 5))
     initial_health = target.health
+
+    # Verify initial state
+    assert tuple(arrow.pos) == (5, 5)
+    assert tuple(arrow.facing) == (1, 0)
+    assert not arrow.removed
+    assert target.health == initial_health
 
     # Act: Advance step to trigger arrow update
     game_utils.advance_steps(env, 1, "noop")
@@ -322,10 +341,18 @@ def test_arrow_hits_non_walkable_tile(env_fixture):
     """Test that an arrow is removed when hitting a non-walkable tile."""
     env = env_fixture
     world = env._world
+    player = env._player
 
-    # Arrange: Place arrow facing a stone wall
+    # Arrange: Place player and arrow facing a stone wall
+    player_utils.set_player_position(player, (4, 5))  # Place player within range
     arrow = world_utils.add_object_to_world(world, objects.Arrow, (5, 5), (1, 0))
     world_utils.set_tile_material(world, (6, 5), "stone")
+
+    # Verify initial state
+    assert tuple(arrow.pos) == (5, 5)
+    assert tuple(arrow.facing) == (1, 0)
+    assert not arrow.removed
+    assert world[(6, 5)][0] == "stone"  # Verify stone wall is in place
 
     # Act: Advance step to trigger arrow update
     game_utils.advance_steps(env, 1, "noop")
