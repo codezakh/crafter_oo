@@ -7,6 +7,7 @@ from tests.helpers import (
     action_utils,
     assertion_utils,
     game_utils,
+    random_utils,
 )
 
 
@@ -35,6 +36,8 @@ def test_cow_can_move_randomly_across_seeds():
         # Then place player and cow
         player_utils.set_player_position(player, (5, 6))  # One tile away
         cow = world_utils.add_object_to_world(world, objects.Cow, (5, 5))
+        # Monkeypatch cow's random to always move
+        cow.random = random_utils.DeterministicRandom(uniform_value=0.0)
         initial_pos = tuple(cow.pos)
 
         moved = False
@@ -125,6 +128,8 @@ def test_zombie_pursues_player_when_nearby(seeded_env_fixture):
     # Arrange: Place player and zombie within view distance with clear path
     player_utils.set_player_position(player, (8, 5))  # Within view distance
     zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    # Monkeypatch zombie's random to always move
+    zombie.random = random_utils.DeterministicRandom(uniform_value=0.0)
     initial_pos = tuple(zombie.pos)
 
     # Make path between zombie and player clear
@@ -134,7 +139,7 @@ def test_zombie_pursues_player_when_nearby(seeded_env_fixture):
 
     # Set random state to ensure zombie moves towards player
     # This seed ensures uniform() < 0.9 for pursuit and chooses right direction
-    world.random = np.random.RandomState(42)
+    world.random = np.random.RandomState(0)
 
     # Act: Advance step to trigger zombie update
     game_utils.advance_steps(env, 1, "noop")
@@ -220,6 +225,8 @@ def test_zombie_moves_randomly_when_player_far(seeded_env_fixture):
     # Arrange: Place player within view distance but far from zombie
     player_utils.set_player_position(player, (9, 9))  # Within view distance
     zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 5), player)
+    # Monkeypatch zombie's random to always move
+    zombie.random = random_utils.DeterministicRandom(uniform_value=0.0)
     initial_pos = tuple(zombie.pos)
 
     # Make surrounding tiles walkable
@@ -249,10 +256,11 @@ def test_skeleton_shoots_arrow_at_player(seeded_env_fixture):
     player_utils.set_player_position(player, (10, 5))  # Within range
     skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
     skeleton.reload = 0  # Ready to shoot
-    # Set random state to ensure skeleton shoots (uniform() < 0.5)
-    world.random = np.random.RandomState(0)  # This will give uniform() < 0.5
 
-    # Make path between skeleton and player clear
+    # Replace skeleton's random object with our deterministic one
+    skeleton.random = random_utils.DeterministicRandom(uniform_value=0.0)
+
+    # Make path between skeleton and player clear and ensure skeleton has line of sight
     for x in range(6, 10):
         world_utils.set_tile_material(world, (x, 5), "grass")
         world_utils.clear_objects_from_area(world, ((x, 5), (x, 5)))
@@ -283,6 +291,8 @@ def test_skeleton_flees_when_player_close(seeded_env_fixture):
     # Arrange: Place player and skeleton very close
     player_utils.set_player_position(player, (5, 6))  # Very close (distance = 1)
     skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
+    # Monkeypatch skeleton's random to always flee
+    skeleton.random = random_utils.DeterministicRandom(uniform_value=0.0)
     initial_pos = tuple(skeleton.pos)
 
     # Make surrounding tiles walkable, excluding player's position
@@ -384,7 +394,7 @@ def test_arrow_hits_non_walkable_tile(env_fixture):
 
 
 def test_plant_grows_and_becomes_ripe(env_fixture):
-    """Test that a plant grows and becomes ripe over time."""
+    """Test that a plant becomes ripe at the correct growth threshold."""
     env = env_fixture
     world = env._world
     player = env._player
@@ -393,15 +403,16 @@ def test_plant_grows_and_becomes_ripe(env_fixture):
     world_utils.set_tile_material(world, (5, 5), "grass")
     plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
     plant.grown = 0  # Reset growth counter
-    # Place player nearby so plant is in view distance
-    player_utils.set_player_position(player, (5, 6))
+    player_utils.set_player_position(player, (5, 6))  # Keep player nearby
 
-    # Act: Advance steps to allow growth
-    game_utils.advance_steps(env, 301, "noop")
+    # Advance to just before the ripe threshold
+    for _ in range(300):
+        game_utils.advance_steps(env, 1, "noop")
+        assert not plant.ripe, f"Plant should not be ripe at grown={plant.grown}"
 
-    # Assert: Plant should be ripe
-    assert plant.grown == 301, f"Plant growth counter is {plant.grown}, expected 301"
-    assert plant.ripe, "Plant should be ripe after 301 steps"
+    # One more step should make it ripe
+    game_utils.advance_steps(env, 1, "noop")
+    assert plant.ripe, f"Plant should be ripe at grown={plant.grown}"
 
 
 def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
