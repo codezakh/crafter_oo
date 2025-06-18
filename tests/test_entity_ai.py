@@ -393,6 +393,27 @@ def test_arrow_hits_non_walkable_tile(env_fixture):
     assert arrow.removed
 
 
+def patch_mob_spawning(env):
+    """Helper to monkeypatch the environment to prevent mob spawning during tests.
+
+    This works by setting uniform_value=0.0 in the world's random object, which ensures
+    that all uniform() calls return 0.0. Since mob spawning checks use uniform() > threshold,
+    this prevents any mobs from spawning.
+    """
+    env._world.random = random_utils.DeterministicRandom(uniform_value=0.0)
+
+
+def clear_all_mobs(world):
+    """Remove all mobs (Cow, Zombie, Skeleton) from the world."""
+    from crafter.objects import Cow, Zombie, Skeleton
+
+    to_remove = [
+        obj for obj in world.objects if isinstance(obj, (Cow, Zombie, Skeleton))
+    ]
+    for obj in to_remove:
+        world.remove(obj)
+
+
 def test_plant_grows_and_becomes_ripe(seeded_env_fixture):
     """Test that a plant becomes ripe at the correct growth threshold.
 
@@ -403,26 +424,25 @@ def test_plant_grows_and_becomes_ripe(seeded_env_fixture):
     2. Set the plant's health to a very high value at the start so it cannot be killed before ripening.
     """
     env = seeded_env_fixture
+    # Monkeypatch mob spawning logic to a no-op
+    env._balance_object = lambda *args, **kwargs: None
     world = env._world
     player = env._player
 
+    # Remove any mobs spawned during worldgen
+    clear_all_mobs(world)
+
     # Arrange: Place plant on grass and player nearby
     world_utils.set_tile_material(world, (5, 5), "grass")
+    world_utils.clear_objects_from_area(
+        world, ((5, 5), (5, 5))
+    )  # Clear any existing objects
     plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
     plant.grown = 0  # Reset growth counter
     player_utils.set_player_position(player, (5, 6))  # Keep player nearby
 
-    def clear_plant_area():
-        for dx, dy in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
-            pos = (5 + dx, 5 + dy)
-            if pos == tuple(player.pos):
-                continue
-            world_utils.set_tile_material(world, pos, "grass")
-            world_utils.clear_objects_from_area(world, (pos, pos))
-
     last_grown = plant.grown
     for step in range(300):
-        clear_plant_area()
         # Debug: print player and plant position and removed status
         print(
             f"Step {step}: player.pos={tuple(player.pos)}, plant.pos={tuple(plant.pos)}, plant.removed={plant.removed}, plant.grown={plant.grown}"
@@ -432,7 +452,6 @@ def test_plant_grows_and_becomes_ripe(seeded_env_fixture):
         assert plant.grown > last_grown, f"Plant should grow each step (step {step})"
         last_grown = plant.grown
 
-    clear_plant_area()
     print(
         f"Final step: player.pos={tuple(player.pos)}, plant.pos={tuple(plant.pos)}, plant.removed={plant.removed}, plant.grown={plant.grown}"
     )
