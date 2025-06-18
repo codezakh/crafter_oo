@@ -45,7 +45,7 @@ class Object:
         Raises:
             NotImplementedError: Must be implemented by subclasses
         """
-        raise "unknown"
+        raise NotImplementedError
 
     @property
     def walkable(self):
@@ -207,12 +207,20 @@ class Player(Object):
         """
         if self.sleeping:
             return "player-sleep"
-        return {
-            (-1, 0): "player-left",
-            (+1, 0): "player-right",
-            (0, -1): "player-up",
-            (0, +1): "player-down",
-        }[tuple(self.facing)]
+
+        x = self.facing[0]
+        y = self.facing[1]
+        match x, y:
+            case -1, 0:
+                return "player-left"
+            case 1, 0:
+                return "player-right"
+            case 0, -1:
+                return "player-up"
+            case 0, 1:
+                return "player-down"
+            case _:
+                raise ValueError(f"Invalid facing direction: {self.facing}")
 
     @property
     def walkable(self):
