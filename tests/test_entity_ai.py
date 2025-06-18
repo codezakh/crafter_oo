@@ -281,9 +281,8 @@ def test_skeleton_flees_when_player_close(seeded_env_fixture):
     player = env._player
 
     # Arrange: Place player and skeleton very close
-    player_utils.set_player_position(player, (6, 5))  # Very close
+    player_utils.set_player_position(player, (5, 6))  # Very close (distance = 1)
     skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
-    world.random = np.random.RandomState(0)  # Force random behavior
     initial_pos = tuple(skeleton.pos)
 
     # Make surrounding tiles walkable, excluding player's position
@@ -293,12 +292,16 @@ def test_skeleton_flees_when_player_close(seeded_env_fixture):
             world_utils.set_tile_material(world, new_pos, "grass")
             world_utils.clear_objects_from_area(world, (new_pos, new_pos))
 
+    # Set random state to ensure skeleton flees (uniform() < 0.6 for main axis)
+    world.random = np.random.RandomState(42)  # This seed ensures uniform() < 0.6
+
     # Act: Advance step to trigger skeleton update
     game_utils.advance_steps(env, 1, "noop")
 
     # Assert: Skeleton should move away from player
     assert tuple(skeleton.pos) != initial_pos
-    assert skeleton.distance(player.pos) > initial_pos[0] - player.pos[0]
+    # Since player is at (5,6), skeleton should move up (0,-1) or left (-1,0)
+    assert skeleton.pos[1] < initial_pos[1] or skeleton.pos[0] < initial_pos[0]
 
 
 def test_arrow_moves_along_facing(env_fixture):
