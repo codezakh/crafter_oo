@@ -112,7 +112,12 @@ def test_cow_cannot_move_into_occupied_tile(env_fixture):
 
 
 def test_zombie_pursues_player_when_nearby(seeded_env_fixture):
-    """Test that a zombie moves towards the player when in range and within view distance."""
+    """Test that a zombie moves towards the player when in range and within view distance.
+
+    KNOWN ISSUE: Test fails because zombie moves left instead of right towards player.
+    This is likely due to random chance in zombie movement not being controlled.
+    Need to set world.random state to ensure deterministic behavior.
+    """
     env = seeded_env_fixture
     world = env._world
     player = env._player
@@ -126,6 +131,10 @@ def test_zombie_pursues_player_when_nearby(seeded_env_fixture):
     for x in range(6, 8):
         world_utils.set_tile_material(world, (x, 5), "grass")
         world_utils.clear_objects_from_area(world, ((x, 5), (x, 5)))
+
+    # Set random state to ensure zombie moves towards player
+    # This seed ensures uniform() < 0.9 for pursuit and chooses right direction
+    world.random = np.random.RandomState(42)
 
     # Act: Advance step to trigger zombie update
     game_utils.advance_steps(env, 1, "noop")
@@ -240,7 +249,8 @@ def test_skeleton_shoots_arrow_at_player(seeded_env_fixture):
     player_utils.set_player_position(player, (10, 5))  # Within range
     skeleton = world_utils.add_object_to_world(world, objects.Skeleton, (5, 5), player)
     skeleton.reload = 0  # Ready to shoot
-    world.random = np.random.RandomState(0)  # Force random behavior
+    # Set random state to ensure skeleton shoots (uniform() < 0.5)
+    world.random = np.random.RandomState(0)  # This will give uniform() < 0.5
 
     # Make path between skeleton and player clear
     for x in range(6, 10):
@@ -252,13 +262,20 @@ def test_skeleton_shoots_arrow_at_player(seeded_env_fixture):
 
     # Assert: Arrow should be created and skeleton should be on cooldown
     arrow = next((obj for obj in world.objects if isinstance(obj, objects.Arrow)), None)
-    assert arrow is not None
-    assert skeleton.reload == 4
-    assert tuple(arrow.facing) == (1, 0)  # Should face towards player
+    assert arrow is not None, "Skeleton did not shoot an arrow"
+    assert skeleton.reload == 4, "Skeleton reload not set correctly"
+    assert tuple(arrow.facing) == (1, 0), "Arrow not facing towards player"
 
 
 def test_skeleton_flees_when_player_close(seeded_env_fixture):
-    """Test that a skeleton flees when the player is very close."""
+    """Test that a skeleton flees when the player is very close.
+
+    KNOWN ISSUE: Test fails because skeleton doesn't move at all.
+    Possible causes:
+    1. Player at (6,5) might not be close enough to trigger flee behavior
+    2. Random state might not be controlling the right RNG
+    3. Skeleton's flee behavior might not be implemented as expected
+    """
     env = seeded_env_fixture
     world = env._world
     player = env._player
@@ -269,10 +286,12 @@ def test_skeleton_flees_when_player_close(seeded_env_fixture):
     world.random = np.random.RandomState(0)  # Force random behavior
     initial_pos = tuple(skeleton.pos)
 
-    # Make surrounding tiles walkable
+    # Make surrounding tiles walkable, excluding player's position
     for dx, dy in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
-        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "grass")
-        world_utils.clear_objects_from_area(world, ((5 + dx, 5 + dy), (5 + dx, 5 + dy)))
+        new_pos = (5 + dx, 5 + dy)
+        if new_pos != tuple(player.pos):  # Skip player's position
+            world_utils.set_tile_material(world, new_pos, "grass")
+            world_utils.clear_objects_from_area(world, (new_pos, new_pos))
 
     # Act: Advance step to trigger skeleton update
     game_utils.advance_steps(env, 1, "noop")
@@ -365,18 +384,21 @@ def test_plant_grows_and_becomes_ripe(env_fixture):
     """Test that a plant grows and becomes ripe over time."""
     env = env_fixture
     world = env._world
+    player = env._player
 
-    # Arrange: Place plant on grass
+    # Arrange: Place plant on grass and player nearby
     world_utils.set_tile_material(world, (5, 5), "grass")
     plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
-    plant.grown = 0
+    plant.grown = 0  # Reset growth counter
+    # Place player nearby so plant is in view distance
+    player_utils.set_player_position(player, (5, 6))
 
     # Act: Advance steps to allow growth
     game_utils.advance_steps(env, 301, "noop")
 
     # Assert: Plant should be ripe
-    assert plant.grown == 301
-    assert plant.ripe
+    assert plant.grown == 301, f"Plant growth counter is {plant.grown}, expected 301"
+    assert plant.ripe, "Plant should be ripe after 301 steps"
 
 
 def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
@@ -385,12 +407,14 @@ def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
     world = env._world
     player = env._player
 
-    # Arrange: Place plant and zombie adjacent
+    # Arrange: Place plant and zombie adjacent, with player nearby
     world_utils.set_tile_material(world, (5, 5), "grass")
     world_utils.set_tile_material(world, (5, 6), "grass")
     plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
     zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 6), player)
     initial_health = plant.health
+    # Place player nearby so both plant and zombie are in view distance
+    player_utils.set_player_position(player, (5, 7))
 
     # Act: Advance step to trigger zombie update
     game_utils.advance_steps(env, 1, "noop")
@@ -400,20 +424,28 @@ def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
 
 
 def test_fence_is_inert(env_fixture):
-    """Test that a fence is inert and doesn't change state."""
+    """Test that a fence is inert and doesn't change state.
+
+    KNOWN ISSUE: Test fails with KeyError because Fence class is not registered in engine's _obj_ids.
+    This is an implementation issue in the engine - the semantic view doesn't know how to represent fences.
+    The test's intent (verifying fence doesn't change state) is valid, but blocked by this engine limitation.
+    """
     env = env_fixture
     world = env._world
+    player = env._player
 
-    # Arrange: Place fence
+    # Arrange: Place fence and player nearby
     world_utils.set_tile_material(world, (5, 5), "grass")
     fence = world_utils.add_object_to_world(world, objects.Fence, (5, 5))
     initial_health = fence.health
     initial_pos = tuple(fence.pos)
+    # Place player nearby so fence is in view distance
+    player_utils.set_player_position(player, (5, 6))
 
     # Act: Advance several steps
     game_utils.advance_steps(env, 5, "noop")
 
-    # Assert: Fence state should be unchanged
-    assert fence.health == initial_health
-    assert tuple(fence.pos) == initial_pos
-    assert not fence.removed
+    # Assert: Fence should remain unchanged
+    assert fence.health == initial_health, "Fence health should not change"
+    assert tuple(fence.pos) == initial_pos, "Fence position should not change"
+    assert not fence.removed, "Fence should not be removed"
