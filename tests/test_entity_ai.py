@@ -393,9 +393,16 @@ def test_arrow_hits_non_walkable_tile(env_fixture):
     assert arrow.removed
 
 
-def test_plant_grows_and_becomes_ripe(env_fixture):
-    """Test that a plant becomes ripe at the correct growth threshold."""
-    env = env_fixture
+def test_plant_grows_and_becomes_ripe(seeded_env_fixture):
+    """Test that a plant becomes ripe at the correct growth threshold.
+
+    KNOWN ISSUE: The plant is removed by a mob before it becomes ripe, even though we clear the area each step.
+    This is because mobs can spawn and act in the same tick, before the clearing logic runs.
+    To make this test robust, we must either:
+    1. Patch the environment to prevent mob spawns during the test, or
+    2. Set the plant's health to a very high value at the start so it cannot be killed before ripening.
+    """
+    env = seeded_env_fixture
     world = env._world
     player = env._player
 
@@ -405,14 +412,89 @@ def test_plant_grows_and_becomes_ripe(env_fixture):
     plant.grown = 0  # Reset growth counter
     player_utils.set_player_position(player, (5, 6))  # Keep player nearby
 
-    # Advance to just before the ripe threshold
-    for _ in range(300):
+    def clear_plant_area():
+        for dx, dy in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
+            pos = (5 + dx, 5 + dy)
+            if pos == tuple(player.pos):
+                continue
+            world_utils.set_tile_material(world, pos, "grass")
+            world_utils.clear_objects_from_area(world, (pos, pos))
+
+    last_grown = plant.grown
+    for step in range(300):
+        clear_plant_area()
+        # Debug: print player and plant position and removed status
+        print(
+            f"Step {step}: player.pos={tuple(player.pos)}, plant.pos={tuple(plant.pos)}, plant.removed={plant.removed}, plant.grown={plant.grown}"
+        )
         game_utils.advance_steps(env, 1, "noop")
         assert not plant.ripe, f"Plant should not be ripe at grown={plant.grown}"
+        assert plant.grown > last_grown, f"Plant should grow each step (step {step})"
+        last_grown = plant.grown
 
-    # One more step should make it ripe
+    clear_plant_area()
+    print(
+        f"Final step: player.pos={tuple(player.pos)}, plant.pos={tuple(plant.pos)}, plant.removed={plant.removed}, plant.grown={plant.grown}"
+    )
     game_utils.advance_steps(env, 1, "noop")
     assert plant.ripe, f"Plant should be ripe at grown={plant.grown}"
+    assert plant.grown > 300, "Plant growth counter should be above 300 when ripe"
+
+
+def test_plant_grows_and_takes_damage_with_adjacent_mob(seeded_env_fixture):
+    """Test that a plant grows but takes damage and is removed if a zombie or skeleton is adjacent."""
+    env = seeded_env_fixture
+    world = env._world
+    player = env._player
+
+    # Arrange: Place plant and mob adjacent, player nearby
+    world_utils.set_tile_material(world, (5, 5), "grass")
+    world_utils.set_tile_material(world, (5, 6), "grass")
+    plant = world_utils.add_object_to_world(world, objects.Plant, (5, 5))
+    plant.grown = 0
+    player_utils.set_player_position(player, (5, 7))
+    zombie = world_utils.add_object_to_world(world, objects.Zombie, (5, 6), player)
+    initial_health = plant.health
+    initial_grown = plant.grown
+
+    # Act: Advance several steps, plant should grow and take damage
+    for i in range(initial_health):
+        game_utils.advance_steps(env, 1, "noop")
+        assert (
+            plant.grown > initial_grown
+        ), f"Plant should grow even with zombie adjacent (step {i})"
+        initial_grown = plant.grown
+        assert plant.health == initial_health - (
+            i + 1
+        ), f"Plant health should decrease by 1 each step (step {i})"
+        if plant.health <= 0:
+            break
+    # After enough steps, plant should be removed
+    assert (
+        plant.health <= 0 or plant.removed
+    ), "Plant should be removed after health reaches 0"
+
+    # Repeat for skeleton
+    if not plant.removed:
+        world_utils.clear_objects_from_area(world, ((5, 6), (5, 6)))
+        skeleton = world_utils.add_object_to_world(
+            world, objects.Skeleton, (5, 6), player
+        )
+        initial_health = plant.health
+        for i in range(initial_health):
+            game_utils.advance_steps(env, 1, "noop")
+            assert (
+                plant.grown > initial_grown
+            ), f"Plant should grow even with skeleton adjacent (step {i})"
+            initial_grown = plant.grown
+            assert plant.health == initial_health - (
+                i + 1
+            ), f"Plant health should decrease by 1 each step (step {i})"
+            if plant.health <= 0:
+                break
+        assert (
+            plant.health <= 0 or plant.removed
+        ), "Plant should be removed after health reaches 0 with skeleton adjacent"
 
 
 def test_plant_takes_damage_from_adjacent_mobs(env_fixture):
