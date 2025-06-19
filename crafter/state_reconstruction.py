@@ -54,29 +54,59 @@ def reconstruct_world_from_state(
             if material is not None:
                 world[(x, y)] = material
 
-    # First pass: create all objects without relationships
+    # First pass: create player first (if exists)
+    player_obj = None
     object_map: Dict[int, objects.Object] = {}  # entity_id -> object mapping
 
+    # Find and create player first
     for obj_state in state.objects:
-        obj = _create_object_from_state(world, obj_state)
+        if isinstance(obj_state, PlayerState):
+            player_obj = _create_player_from_state(world, obj_state)
+            if player_obj is not None:
+                world.add(player_obj)
+                object_map[obj_state.entity_id] = player_obj
+            break
+
+    # Second pass: create all other objects with proper relationships
+    for obj_state in state.objects:
+        if isinstance(obj_state, PlayerState):
+            continue  # Already created player
+
+        obj = _create_object_from_state(world, obj_state, player_obj)
         if obj is not None:
             world.add(obj)
             object_map[obj_state.entity_id] = obj
 
-    # Second pass: restore object relationships
-    _restore_object_relationships(world, object_map)
-
     return world
 
 
+def _create_player_from_state(
+    world: engine.World, player_state
+) -> Optional[objects.Player]:
+    """Create a player from its state representation.
+
+    Args:
+        world: The world to add the player to
+        player_state: The player's state representation
+
+    Returns:
+        The created player, or None if creation failed
+    """
+    pos = (player_state.position.x, player_state.position.y)
+    player = objects.Player(world, pos)
+    _restore_player_state(player, player_state)
+    return player
+
+
 def _create_object_from_state(
-    world: engine.World, obj_state
+    world: engine.World, obj_state, player_obj: Optional[objects.Player] = None
 ) -> Optional[objects.Object]:
     """Create an object from its state representation.
 
     Args:
         world: The world to add the object to
         obj_state: The object's state representation
+        player_obj: Reference to the player (for zombies/skeletons)
 
     Returns:
         The created object, or None if creation failed
@@ -84,22 +114,20 @@ def _create_object_from_state(
     pos = (obj_state.position.x, obj_state.position.y)
 
     # Create object based on type
-    if isinstance(obj_state, PlayerState):
-        # Player
-        obj = objects.Player(world, pos)
-        _restore_player_state(obj, obj_state)
-        return obj
-
-    elif isinstance(obj_state, ZombieState):
-        # Zombie
-        obj = objects.Zombie(world, pos, None)  # No player reference yet
+    if isinstance(obj_state, ZombieState):
+        # Zombie requires player reference
+        if player_obj is None:
+            raise ValueError("Cannot create zombie without player reference")
+        obj = objects.Zombie(world, pos, player_obj)
         obj.health = obj_state.health
         obj.cooldown = obj_state.cooldown
         return obj
 
     elif isinstance(obj_state, SkeletonState):
-        # Skeleton
-        obj = objects.Skeleton(world, pos, None)  # No player reference yet
+        # Skeleton requires player reference
+        if player_obj is None:
+            raise ValueError("Cannot create skeleton without player reference")
+        obj = objects.Skeleton(world, pos, player_obj)
         obj.health = obj_state.health
         obj.reload = obj_state.reload
         return obj
@@ -154,39 +182,13 @@ def _restore_player_state(player: objects.Player, player_state) -> None:
     player.action = player_state.action
     player.sleeping = player_state.sleeping
 
+    # Restore facing direction
+    player.facing = (player_state.facing.x, player_state.facing.y)
+
     # Restore achievements
     for achievement, value in player_state.achievements.model_dump().items():
         if value > 0:
             player.achievements[achievement] = value
-
-    # Note: facing direction is not easily restored due to type constraints
-    # It will remain at the default (0, 1)
-
-
-def _restore_object_relationships(
-    world: engine.World, object_map: Dict[int, objects.Object]
-) -> None:
-    """Restore object relationships in the reconstructed world.
-
-    Currently handles:
-    - Player references for Zombies and Skeletons
-
-    Args:
-        world: The reconstructed world
-        object_map: Mapping of entity_id to object instances
-    """
-    # Find the player (should be the only Player object)
-    player_obj = next(
-        (obj for obj in world.objects if isinstance(obj, objects.Player)), None
-    )
-
-    if player_obj is not None:
-        # Restore player references for zombies and skeletons
-        for obj in world.objects:
-            if isinstance(obj, objects.Zombie):
-                obj.player = player_obj
-            elif isinstance(obj, objects.Skeleton):
-                obj.player = player_obj
 
 
 def reconstruct_world_with_helpers(
@@ -322,6 +324,11 @@ def _restore_player_state_with_helpers(player: objects.Player, player_state) -> 
     player.health = player_state.health
     player.action = player_state.action
     player_utils.set_player_sleeping(player, player_state.sleeping)
+
+    # Set facing direction
+    player_utils.set_player_facing(
+        player, (player_state.facing.x, player_state.facing.y)
+    )
 
     # Set achievements
     for achievement, value in player_state.achievements.model_dump().items():
