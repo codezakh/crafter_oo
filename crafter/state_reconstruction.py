@@ -1,0 +1,400 @@
+"""
+State reconstruction utilities for Crafter.
+
+This module provides utilities to reconstruct a complete game world
+from an exported state, including handling object relationships.
+"""
+
+from typing import Dict, Optional, Any
+import numpy as np
+
+from . import engine, objects, constants
+from .state_export import (
+    WorldState,
+    PlayerState,
+    ZombieState,
+    SkeletonState,
+    PlantState,
+    ArrowState,
+    CowState,
+    FenceState,
+)
+
+
+def reconstruct_world_from_state(
+    state: WorldState, chunk_size: tuple = (2, 2)
+) -> engine.World:
+    """Reconstruct a complete game world from an exported state.
+
+    This function handles:
+    - Material reconstruction
+    - Object creation and positioning
+    - Object state restoration (health, inventory, etc.)
+    - Object relationship restoration (player references)
+
+    Args:
+        state: The exported world state
+        chunk_size: Chunk size for the new world (default: (2, 2))
+
+    Returns:
+        A new World instance with the reconstructed state
+    """
+    # Create new world
+    world = engine.World(
+        area=state.area, materials=list(constants.materials), chunk_size=chunk_size
+    )
+
+    # Set daylight
+    world.daylight = state.daylight
+
+    # Reconstruct materials
+    for x in range(state.area[0]):
+        for y in range(state.area[1]):
+            material = state.materials[x][y]
+            if material is not None:
+                world[(x, y)] = material
+
+    # First pass: create all objects without relationships
+    object_map: Dict[int, objects.Object] = {}  # entity_id -> object mapping
+
+    for obj_state in state.objects:
+        obj = _create_object_from_state(world, obj_state)
+        if obj is not None:
+            world.add(obj)
+            object_map[obj_state.entity_id] = obj
+
+    # Second pass: restore object relationships
+    _restore_object_relationships(world, object_map)
+
+    return world
+
+
+def _create_object_from_state(
+    world: engine.World, obj_state
+) -> Optional[objects.Object]:
+    """Create an object from its state representation.
+
+    Args:
+        world: The world to add the object to
+        obj_state: The object's state representation
+
+    Returns:
+        The created object, or None if creation failed
+    """
+    pos = (obj_state.position.x, obj_state.position.y)
+
+    # Create object based on type
+    if isinstance(obj_state, PlayerState):
+        # Player
+        obj = objects.Player(world, pos)
+        _restore_player_state(obj, obj_state)
+        return obj
+
+    elif isinstance(obj_state, ZombieState):
+        # Zombie
+        obj = objects.Zombie(world, pos, None)  # No player reference yet
+        obj.health = obj_state.health
+        obj.cooldown = obj_state.cooldown
+        return obj
+
+    elif isinstance(obj_state, SkeletonState):
+        # Skeleton
+        obj = objects.Skeleton(world, pos, None)  # No player reference yet
+        obj.health = obj_state.health
+        obj.reload = obj_state.reload
+        return obj
+
+    elif isinstance(obj_state, PlantState):
+        # Plant
+        obj = objects.Plant(world, pos)
+        obj.health = obj_state.health
+        obj.grown = obj_state.grown
+        return obj
+
+    elif isinstance(obj_state, ArrowState):
+        # Arrow
+        facing = (obj_state.facing.x, obj_state.facing.y)
+        obj = objects.Arrow(world, pos, facing)
+        obj.health = obj_state.health
+        return obj
+
+    elif isinstance(obj_state, CowState):
+        # Cow
+        obj = objects.Cow(world, pos)
+        obj.health = obj_state.health
+        return obj
+
+    elif isinstance(obj_state, FenceState):
+        # Fence
+        obj = objects.Fence(world, pos)
+        obj.health = obj_state.health
+        return obj
+
+    else:
+        # Unknown type - fallback to Cow
+        obj = objects.Cow(world, pos)
+        obj.health = obj_state.health
+        return obj
+
+
+def _restore_player_state(player: objects.Player, player_state) -> None:
+    """Restore a player's complete state from its state representation.
+
+    Args:
+        player: The player object to restore
+        player_state: The player's state representation
+    """
+    # Restore inventory
+    for item, amount in player_state.inventory.model_dump().items():
+        if amount > 0:
+            player.inventory[item] = amount
+
+    # Restore basic properties
+    player.health = player_state.health
+    player.action = player_state.action
+    player.sleeping = player_state.sleeping
+
+    # Restore achievements
+    for achievement, value in player_state.achievements.model_dump().items():
+        if value > 0:
+            player.achievements[achievement] = value
+
+    # Note: facing direction is not easily restored due to type constraints
+    # It will remain at the default (0, 1)
+
+
+def _restore_object_relationships(
+    world: engine.World, object_map: Dict[int, objects.Object]
+) -> None:
+    """Restore object relationships in the reconstructed world.
+
+    Currently handles:
+    - Player references for Zombies and Skeletons
+
+    Args:
+        world: The reconstructed world
+        object_map: Mapping of entity_id to object instances
+    """
+    # Find the player (should be the only Player object)
+    player_obj = next(
+        (obj for obj in world.objects if isinstance(obj, objects.Player)), None
+    )
+
+    if player_obj is not None:
+        # Restore player references for zombies and skeletons
+        for obj in world.objects:
+            if isinstance(obj, objects.Zombie):
+                obj.player = player_obj
+            elif isinstance(obj, objects.Skeleton):
+                obj.player = player_obj
+
+
+def reconstruct_world_with_helpers(
+    state: WorldState, chunk_size: tuple = (2, 2)
+) -> engine.World:
+    """Reconstruct a world using the helper utilities for better testing and validation.
+
+    This version uses the helper utilities from tests.helpers to ensure
+    proper state setting and provides better validation.
+
+    Args:
+        state: The exported world state
+        chunk_size: Chunk size for the new world (default: (2, 2))
+
+    Returns:
+        A new World instance with the reconstructed state
+    """
+    try:
+        from tests.helpers import world_utils, player_utils
+    except ImportError:
+        # If helpers aren't available, fall back to basic reconstruction
+        return reconstruct_world_from_state(state, chunk_size)
+
+    # Create new world
+    world = engine.World(
+        area=state.area, materials=list(constants.materials), chunk_size=chunk_size
+    )
+
+    # Set daylight
+    world.daylight = state.daylight
+
+    # Reconstruct materials using helper
+    for x in range(state.area[0]):
+        for y in range(state.area[1]):
+            material = state.materials[x][y]
+            if material is not None:
+                world_utils.set_tile_material(world, (x, y), material)
+
+    # Reconstruct objects
+    player_obj = None
+    object_map: Dict[int, objects.Object] = {}
+
+    for obj_state in state.objects:
+        if isinstance(obj_state, PlayerState):
+            # Player
+            player_obj = world_utils.add_object_to_world(
+                world, objects.Player, (obj_state.position.x, obj_state.position.y)
+            )
+            _restore_player_state_with_helpers(player_obj, obj_state)
+            object_map[obj_state.entity_id] = player_obj
+
+        elif isinstance(obj_state, ZombieState):
+            # Zombie
+            zombie_obj = world_utils.add_object_to_world(
+                world,
+                objects.Zombie,
+                (obj_state.position.x, obj_state.position.y),
+                player_obj,
+            )
+            zombie_obj.health = obj_state.health
+            zombie_obj.cooldown = obj_state.cooldown
+            object_map[obj_state.entity_id] = zombie_obj
+
+        elif isinstance(obj_state, SkeletonState):
+            # Skeleton
+            skeleton_obj = world_utils.add_object_to_world(
+                world,
+                objects.Skeleton,
+                (obj_state.position.x, obj_state.position.y),
+                player_obj,
+            )
+            skeleton_obj.health = obj_state.health
+            skeleton_obj.reload = obj_state.reload
+            object_map[obj_state.entity_id] = skeleton_obj
+
+        elif isinstance(obj_state, PlantState):
+            # Plant
+            plant_obj = world_utils.add_object_to_world(
+                world, objects.Plant, (obj_state.position.x, obj_state.position.y)
+            )
+            plant_obj.health = obj_state.health
+            plant_obj.grown = obj_state.grown
+            object_map[obj_state.entity_id] = plant_obj
+
+        elif isinstance(obj_state, ArrowState):
+            # Arrow
+            facing = (obj_state.facing.x, obj_state.facing.y)
+            arrow_obj = world_utils.add_object_to_world(
+                world,
+                objects.Arrow,
+                (obj_state.position.x, obj_state.position.y),
+                facing,
+            )
+            arrow_obj.health = obj_state.health
+            object_map[obj_state.entity_id] = arrow_obj
+
+        else:
+            # Cow or Fence
+            if isinstance(obj_state, FenceState):
+                obj = world_utils.add_object_to_world(
+                    world, objects.Fence, (obj_state.position.x, obj_state.position.y)
+                )
+            else:
+                obj = world_utils.add_object_to_world(
+                    world, objects.Cow, (obj_state.position.x, obj_state.position.y)
+                )
+            obj.health = obj_state.health
+            object_map[obj_state.entity_id] = obj
+
+    return world
+
+
+def _restore_player_state_with_helpers(player: objects.Player, player_state) -> None:
+    """Restore player state using helper utilities.
+
+    Args:
+        player: The player object to restore
+        player_state: The player's state representation
+    """
+    try:
+        from tests.helpers import player_utils
+    except ImportError:
+        # Fall back to direct assignment
+        _restore_player_state(player, player_state)
+        return
+
+    # Use helpers to set inventory
+    for item, amount in player_state.inventory.model_dump().items():
+        if amount > 0:
+            player_utils.set_player_inventory_item(player, item, amount)
+
+    # Set basic properties
+    player.health = player_state.health
+    player.action = player_state.action
+    player_utils.set_player_sleeping(player, player_state.sleeping)
+
+    # Set achievements
+    for achievement, value in player_state.achievements.model_dump().items():
+        if value > 0:
+            player_utils.set_achievement(player, achievement, value)
+
+
+def validate_reconstruction(
+    original_world: engine.World, reconstructed_world: engine.World
+) -> Dict[str, Any]:
+    """Validate that a reconstructed world matches the original.
+
+    Args:
+        original_world: The original world
+        reconstructed_world: The reconstructed world
+
+    Returns:
+        Dictionary with validation results
+    """
+    results = {
+        "materials_match": True,
+        "object_count_match": True,
+        "player_state_match": True,
+        "object_positions_match": True,
+        "errors": [],
+    }
+
+    # Check materials
+    for x in range(original_world.area[0]):
+        for y in range(original_world.area[1]):
+            orig_material, _ = original_world[(x, y)]
+            recon_material, _ = reconstructed_world[(x, y)]
+            if orig_material != recon_material:
+                results["materials_match"] = False
+                results["errors"].append(
+                    f"Material mismatch at ({x}, {y}): {orig_material} != {recon_material}"
+                )
+
+    # Check object count
+    if len(original_world.objects) != len(reconstructed_world.objects):
+        results["object_count_match"] = False
+        results["errors"].append(
+            f"Object count mismatch: {len(original_world.objects)} != {len(reconstructed_world.objects)}"
+        )
+
+    # Check player state
+    orig_player = next(
+        (obj for obj in original_world.objects if isinstance(obj, objects.Player)), None
+    )
+    recon_player = next(
+        (obj for obj in reconstructed_world.objects if isinstance(obj, objects.Player)),
+        None,
+    )
+
+    if orig_player and recon_player:
+        if orig_player.health != recon_player.health:
+            results["player_state_match"] = False
+            results["errors"].append(
+                f"Player health mismatch: {orig_player.health} != {recon_player.health}"
+            )
+
+        if orig_player.inventory != recon_player.inventory:
+            results["player_state_match"] = False
+            results["errors"].append(f"Player inventory mismatch")
+
+    # Check object positions
+    orig_positions = [(type(obj), tuple(obj.pos)) for obj in original_world.objects]
+    recon_positions = [
+        (type(obj), tuple(obj.pos)) for obj in reconstructed_world.objects
+    ]
+
+    if set(orig_positions) != set(recon_positions):
+        results["object_positions_match"] = False
+        results["errors"].append(f"Object positions mismatch")
+
+    return results

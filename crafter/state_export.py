@@ -1,0 +1,278 @@
+"""
+Game state export utilities for Crafter.
+
+This module provides Pydantic models to represent the complete game state
+and utilities to export the state from a live game instance.
+"""
+
+from typing import Dict, List, Optional, Tuple, Union, Any, cast
+import numpy as np
+from pydantic import BaseModel, Field
+
+from . import constants
+from . import objects
+from . import engine
+
+
+class Position(BaseModel):
+    """Represents a 2D position in the game world."""
+
+    x: int
+    y: int
+
+
+class Inventory(BaseModel):
+    """Represents an object's inventory."""
+
+    health: int = 0
+    food: int = 0
+    drink: int = 0
+    energy: int = 0
+    sapling: int = 0
+    wood: int = 0
+    stone: int = 0
+    coal: int = 0
+    iron: int = 0
+    diamond: int = 0
+    wood_pickaxe: int = 0
+    stone_pickaxe: int = 0
+    iron_pickaxe: int = 0
+    wood_sword: int = 0
+    stone_sword: int = 0
+    iron_sword: int = 0
+
+
+class Achievements(BaseModel):
+    """Represents player achievement progress."""
+
+    collect_coal: int = 0
+    collect_diamond: int = 0
+    collect_drink: int = 0
+    collect_iron: int = 0
+    collect_sapling: int = 0
+    collect_stone: int = 0
+    collect_wood: int = 0
+    defeat_skeleton: int = 0
+    defeat_zombie: int = 0
+    eat_cow: int = 0
+    eat_plant: int = 0
+    make_iron_pickaxe: int = 0
+    make_iron_sword: int = 0
+    make_stone_pickaxe: int = 0
+    make_stone_sword: int = 0
+    make_wood_pickaxe: int = 0
+    make_wood_sword: int = 0
+    place_furnace: int = 0
+    place_plant: int = 0
+    place_stone: int = 0
+    place_table: int = 0
+    wake_up: int = 0
+
+
+class BaseObjectState(BaseModel):
+    """Base class for all game object states."""
+
+    entity_id: int
+    position: Position
+    health: int
+    inventory: Inventory
+
+
+class PlayerState(BaseObjectState):
+    """Represents the player's state."""
+
+    facing: Position
+    action: str
+    sleeping: bool
+    achievements: Achievements
+
+
+class CowState(BaseObjectState):
+    """Represents a cow's state."""
+
+    pass
+
+
+class ZombieState(BaseObjectState):
+    """Represents a zombie's state."""
+
+    cooldown: int
+
+
+class SkeletonState(BaseObjectState):
+    """Represents a skeleton's state."""
+
+    reload: int
+
+
+class ArrowState(BaseObjectState):
+    """Represents an arrow's state."""
+
+    facing: Position
+
+
+class PlantState(BaseObjectState):
+    """Represents a plant's state."""
+
+    grown: int
+    ripe: bool
+
+
+class FenceState(BaseObjectState):
+    """Represents a fence's state."""
+
+    pass
+
+
+class WorldState(BaseModel):
+    """Represents the complete game world state."""
+
+    area: Tuple[int, int]
+    daylight: float
+    materials: List[List[Optional[str]]]  # 2D grid of materials
+    objects: List[
+        Union[
+            PlayerState,
+            CowState,
+            ZombieState,
+            SkeletonState,
+            ArrowState,
+            PlantState,
+            FenceState,
+        ]
+    ]
+    player: Optional[PlayerState] = None
+
+
+def _position_from_numpy(pos: np.ndarray) -> Position:
+    """Convert numpy position to Position model."""
+    return Position(x=int(pos[0]), y=int(pos[1]))
+
+
+def _inventory_from_dict(inv: Dict[str, int]) -> Inventory:
+    """Convert inventory dict to Inventory model."""
+    return Inventory(**{k: inv.get(k, 0) for k in Inventory.model_fields.keys()})
+
+
+def _achievements_from_dict(ach: Dict[str, int]) -> Achievements:
+    """Convert achievements dict to Achievements model."""
+    return Achievements(**{k: ach.get(k, 0) for k in Achievements.model_fields.keys()})
+
+
+def _export_object_state(obj: engine.GameObject) -> Union[
+    PlayerState,
+    CowState,
+    ZombieState,
+    SkeletonState,
+    ArrowState,
+    PlantState,
+    FenceState,
+]:
+    """Export a game object to its state representation."""
+    # Cast to Object to access specific attributes
+    game_obj = cast(objects.Object, obj)
+
+    base_state = {
+        "entity_id": game_obj.entity_id,
+        "position": _position_from_numpy(game_obj.pos),
+        "health": game_obj.health,
+        "inventory": _inventory_from_dict(game_obj.inventory),
+    }
+
+    if isinstance(game_obj, objects.Player):
+        return PlayerState(
+            **base_state,
+            facing=_position_from_numpy(np.array(game_obj.facing)),
+            action=game_obj.action,
+            sleeping=game_obj.sleeping,
+            achievements=_achievements_from_dict(game_obj.achievements),
+        )
+    elif isinstance(game_obj, objects.Cow):
+        return CowState(**base_state)
+    elif isinstance(game_obj, objects.Zombie):
+        return ZombieState(**base_state, cooldown=game_obj.cooldown)
+    elif isinstance(game_obj, objects.Skeleton):
+        return SkeletonState(**base_state, reload=game_obj.reload)
+    elif isinstance(game_obj, objects.Arrow):
+        return ArrowState(
+            **base_state,
+            facing=_position_from_numpy(game_obj.facing),
+        )
+    elif isinstance(game_obj, objects.Plant):
+        return PlantState(
+            **base_state,
+            grown=game_obj.grown,
+            ripe=game_obj.ripe,
+        )
+    elif isinstance(game_obj, objects.Fence):
+        return FenceState(**base_state)
+    else:
+        raise ValueError(f"Unknown object type: {type(game_obj)}")
+
+
+def export_world_state(world: engine.World) -> WorldState:
+    """Export the complete world state from a live game.
+
+    Args:
+        world: The game world to export
+
+    Returns:
+        WorldState containing the complete game state
+    """
+    # Export materials grid
+    materials = []
+    for x in range(world.area[0]):
+        row = []
+        for y in range(world.area[1]):
+            material, _ = world[(x, y)]
+            row.append(material)
+        materials.append(row)
+
+    # Export all objects
+    object_states = []
+    player_state: Optional[PlayerState] = None
+
+    for obj in world.objects:
+        if obj.removed:
+            continue
+
+        obj_state = _export_object_state(obj)
+        object_states.append(obj_state)
+
+        if isinstance(obj, objects.Player):
+            player_state = cast(PlayerState, obj_state)
+
+    return WorldState(
+        area=world.area,
+        daylight=world.daylight,
+        materials=materials,
+        objects=object_states,
+        player=player_state,
+    )
+
+
+def export_world_state_to_dict(world: engine.World) -> Dict[str, Any]:
+    """Export world state as a dictionary for JSON serialization.
+
+    Args:
+        world: The game world to export
+
+    Returns:
+        Dictionary representation of the world state
+    """
+    state = export_world_state(world)
+    return state.model_dump()
+
+
+def export_world_state_to_json(world: engine.World, **kwargs) -> str:
+    """Export world state as a JSON string.
+
+    Args:
+        world: The game world to export
+        **kwargs: Additional arguments to pass to model_dump_json
+
+    Returns:
+        JSON string representation of the world state
+    """
+    state = export_world_state(world)
+    return state.model_dump_json(**kwargs)
