@@ -9,7 +9,15 @@ and verifying that the state transitions work correctly.
 import numpy as np
 import time
 
-from crafter.functional_env import FunctionalEnv, initial_state, transition, render
+from crafter.functional_env import (
+    FunctionalEnv,
+    initial_state,
+    transition,
+    render,
+    initial_state_conv,
+    transition_conv,
+    render_conv,
+)
 
 
 def test_functional_env():
@@ -78,15 +86,15 @@ def test_convenience_functions():
     print("\nTesting convenience functions...")
 
     # Test initial_state
-    state = initial_state(area=(16, 16), seed=123)
+    state = initial_state_conv(area=(16, 16), seed=123)
     print(f"Convenience initial state area: {state.area}")
 
     # Test transition
-    next_state, obs, reward, done, info = transition(state, 0, 1)  # noop action
+    next_state, obs, reward, done, info = transition_conv(state, 0, 1)  # noop action
     print(f"Convenience transition reward: {reward}")
 
     # Test render
-    img = render(state, size=(64, 64))
+    img = render_conv(state, size=(64, 64))
     print(f"Rendered image shape: {img.shape}")
 
     print("Convenience functions test completed!")
@@ -123,7 +131,7 @@ def benchmark_functional_vs_original():
         state = env_func.initial()
 
         for step in range(50):
-            action = np.random.randint(0, env_func.action_space.n)
+            action = int(np.random.randint(0, env_func.action_space.n))
             state, obs, reward, done, info = env_func.transition(state, action, step)
             if done:
                 break
