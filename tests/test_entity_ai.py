@@ -162,6 +162,18 @@ def test_zombie_attacks_adjacent_player(env_fixture):
     player_utils.set_player_inventory_item(player, "health", 9)  # Set full health
     initial_player_health = player.health
 
+    # Surround zombie with non-walkable tiles except for the player's tile to ensure it cannot move away.
+    # This guarantees the zombie remains adjacent to the player and exercises the attack logic deterministically.
+    for dx, dy in [(-1, 0), (0, -1), (0, 1)]:
+        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "stone")
+
+    # Mock zombie's random to prevent movement away from player
+    # Setting uniform_value=1.0 ensures:
+    # - self.random.uniform() < 0.9 returns False (no pursuit)
+    # - self.random.uniform() < 0.8 returns False (no movement in toward())
+    # Setting randint_value=2 ensures zombie moves up (0, -1) which keeps it adjacent
+    zombie.random = random_utils.DeterministicRandom(uniform_value=1.0, randint_value=2)
+
     # Act: Advance step to trigger zombie update
     game_utils.advance_steps(env, 1, "noop")
 
@@ -187,6 +199,18 @@ def test_zombie_attacks_sleeping_player_for_more_damage(env_fixture):
     zombie.cooldown = 0  # Ready to attack
     initial_player_health = player.health
 
+    # Surround zombie with non-walkable tiles except for the player's tile to ensure it cannot move away.
+    # This guarantees the zombie remains adjacent to the player and exercises the attack logic deterministically.
+    for dx, dy in [(-1, 0), (0, -1), (0, 1)]:
+        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "stone")
+
+    # Mock zombie's random to prevent movement away from player
+    # Setting uniform_value=1.0 ensures:
+    # - self.random.uniform() < 0.9 returns False (no pursuit)
+    # - self.random.uniform() < 0.8 returns False (no movement in toward())
+    # Setting randint_value=2 ensures zombie moves up (0, -1) which keeps it adjacent
+    zombie.random = random_utils.DeterministicRandom(uniform_value=1.0, randint_value=2)
+
     # Act: Advance one step to trigger zombie attack
     game_utils.advance_steps(env, 1, "noop")
 
@@ -207,6 +231,18 @@ def test_zombie_cannot_attack_on_cooldown(env_fixture):
     zombie.cooldown = 3  # Set cooldown
     player_utils.set_player_inventory_item(player, "health", 9)  # Set full health
     initial_player_health = player.health
+
+    # Surround zombie with non-walkable tiles except for the player's tile to ensure it cannot move away.
+    # This guarantees the zombie remains adjacent to the player and exercises the cooldown logic deterministically.
+    for dx, dy in [(-1, 0), (0, -1), (0, 1)]:
+        world_utils.set_tile_material(world, (5 + dx, 5 + dy), "stone")
+
+    # Mock zombie's random to prevent movement away from player
+    # Setting uniform_value=1.0 ensures:
+    # - self.random.uniform() < 0.9 returns False (no pursuit)
+    # - self.random.uniform() < 0.8 returns False (no movement in toward())
+    # Setting randint_value=2 ensures zombie moves up (0, -1) which keeps it adjacent
+    zombie.random = random_utils.DeterministicRandom(uniform_value=1.0, randint_value=2)
 
     # Act: Advance step to trigger zombie update
     game_utils.advance_steps(env, 1, "noop")
