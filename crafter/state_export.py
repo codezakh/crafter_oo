@@ -8,6 +8,8 @@ and utilities to export the state from a live game instance.
 from typing import Dict, List, Optional, Tuple, Union, Any, cast
 import numpy as np
 from pydantic import BaseModel, Field
+import pickle
+import base64
 
 from . import constants
 from . import objects
@@ -142,6 +144,16 @@ class WorldState(BaseModel):
         ]
     ]
     player: Optional[PlayerState] = None
+    step_count: int = Field(default=0, description="Current step count in the episode")
+    serialized_random_state: str = Field(
+        description="Base64 encoded pickle of numpy RandomState"
+    )
+
+    @property
+    def random_state(self) -> np.random.RandomState:
+        """Deserialize the random state."""
+        state_bytes = base64.b64decode(self.serialized_random_state)
+        return pickle.loads(state_bytes)
 
 
 def _position_from_numpy(pos: np.ndarray) -> Position:
@@ -210,11 +222,18 @@ def _export_object_state(obj: engine.GameObject) -> Union[
         raise ValueError(f"Unknown object type: {type(game_obj)}")
 
 
-def export_world_state(world: engine.World) -> WorldState:
+def _serialize_random_state(random_state: np.random.RandomState) -> str:
+    """Serialize numpy RandomState to base64 string."""
+    state_bytes = pickle.dumps(random_state)
+    return base64.b64encode(state_bytes).decode("ascii")
+
+
+def export_world_state(world: engine.World, step_count: int = 0) -> WorldState:
     """Export the complete world state from a live game.
 
     Args:
         world: The game world to export
+        step_count: Current step count in the episode (default: 0)
 
     Returns:
         WorldState containing the complete game state
@@ -242,37 +261,48 @@ def export_world_state(world: engine.World) -> WorldState:
         if isinstance(obj, objects.Player):
             player_state = cast(PlayerState, obj_state)
 
+    # Export random state
+    serialized_random_state = _serialize_random_state(world.random)
+
     return WorldState(
         area=world.area,
         daylight=world.daylight,
         materials=materials,
         objects=object_states,
         player=player_state,
+        step_count=step_count,
+        serialized_random_state=serialized_random_state,
     )
 
 
-def export_world_state_to_dict(world: engine.World) -> Dict[str, Any]:
+def export_world_state_to_dict(
+    world: engine.World, step_count: int = 0
+) -> Dict[str, Any]:
     """Export world state as a dictionary for JSON serialization.
 
     Args:
         world: The game world to export
+        step_count: Current step count in the episode (default: 0)
 
     Returns:
         Dictionary representation of the world state
     """
-    state = export_world_state(world)
+    state = export_world_state(world, step_count)
     return state.model_dump()
 
 
-def export_world_state_to_json(world: engine.World, **kwargs) -> str:
+def export_world_state_to_json(
+    world: engine.World, step_count: int = 0, **kwargs
+) -> str:
     """Export world state as a JSON string.
 
     Args:
         world: The game world to export
+        step_count: Current step count in the episode (default: 0)
         **kwargs: Additional arguments to pass to model_dump_json
 
     Returns:
         JSON string representation of the world state
     """
-    state = export_world_state(world)
+    state = export_world_state(world, step_count)
     return state.model_dump_json(**kwargs)

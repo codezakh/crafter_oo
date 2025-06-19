@@ -5,7 +5,7 @@ This module provides utilities to reconstruct a complete game world
 from an exported state, including handling object relationships.
 """
 
-from typing import Dict, Optional, Any
+from typing import Dict, Optional, Any, TYPE_CHECKING
 import numpy as np
 
 from . import engine, objects, constants
@@ -20,6 +20,9 @@ from .state_export import (
     FenceState,
 )
 
+if TYPE_CHECKING:
+    from . import env
+
 
 def reconstruct_world_from_state(
     state: WorldState, chunk_size: tuple = (2, 2)
@@ -31,6 +34,7 @@ def reconstruct_world_from_state(
     - Object creation and positioning
     - Object state restoration (health, inventory, etc.)
     - Object relationship restoration (player references)
+    - Random state restoration
 
     Args:
         state: The exported world state
@@ -46,6 +50,9 @@ def reconstruct_world_from_state(
 
     # Set daylight
     world.daylight = state.daylight
+
+    # Set random state
+    world.set_random_state(state.random_state.get_state())
 
     # Reconstruct materials
     for x in range(state.area[0]):
@@ -78,6 +85,69 @@ def reconstruct_world_from_state(
             object_map[obj_state.entity_id] = obj
 
     return world
+
+
+def reconstruct_env_from_state(
+    state: WorldState,
+    area: tuple = (64, 64),
+    view: tuple = (9, 9),
+    size: tuple = (64, 64),
+    reward: bool = True,
+    length: int = 10000,
+    seed: Optional[int] = None,
+) -> "env.Env":
+    """Reconstruct a complete environment from an exported state.
+
+    This function creates a new environment and restores it to the exact state
+    represented by the exported state, including step count and random state.
+
+    Args:
+        state: The exported world state
+        area: World area size (default: (64, 64))
+        view: View size (default: (9, 9))
+        size: Observation size (default: (64, 64))
+        reward: Whether to compute rewards (default: True)
+        length: Maximum episode length (default: 10000)
+        seed: Random seed (default: None)
+
+    Returns:
+        A new Env instance with the reconstructed state
+    """
+    from . import env
+
+    # Create new environment
+    env_instance = env.Env(
+        area=area, view=view, size=size, reward=reward, length=length, seed=seed
+    )
+
+    # Reconstruct the world
+    world = reconstruct_world_from_state(state, chunk_size=(12, 12))
+
+    # Replace the environment's world
+    env_instance._world = world
+
+    # Set step count if available
+    if hasattr(state, "step_count"):
+        env_instance._step = state.step_count
+
+    # Find and set the player reference
+    for obj in world.objects:
+        if isinstance(obj, objects.Player):
+            env_instance._player = obj
+            break
+
+    # Set last health for reward calculation
+    if env_instance._player:
+        env_instance._last_health = env_instance._player.health
+
+    # Initialize unlocked achievements set
+    env_instance._unlocked = set()
+    if env_instance._player:
+        for achievement, count in env_instance._player.achievements.items():
+            if count > 0:
+                env_instance._unlocked.add(achievement)
+
+    return env_instance
 
 
 def _create_player_from_state(
@@ -220,6 +290,9 @@ def reconstruct_world_with_helpers(
     # Set daylight
     world.daylight = state.daylight
 
+    # Set random state
+    world.set_random_state(state.random_state.get_state())
+
     # Reconstruct materials using helper
     for x in range(state.area[0]):
         for y in range(state.area[1]):
@@ -353,6 +426,7 @@ def validate_reconstruction(
         "object_count_match": True,
         "player_state_match": True,
         "object_positions_match": True,
+        "random_state_match": True,
         "errors": [],
     }
 
@@ -403,5 +477,16 @@ def validate_reconstruction(
     if set(orig_positions) != set(recon_positions):
         results["object_positions_match"] = False
         results["errors"].append(f"Object positions mismatch")
+
+    # Check random state
+    # Test that both random states generate the same sequence
+    orig_randoms = [original_world.random.uniform() for _ in range(5)]
+    recon_randoms = [reconstructed_world.random.uniform() for _ in range(5)]
+
+    for orig, recon in zip(orig_randoms, recon_randoms):
+        if abs(orig - recon) >= 1e-10:
+            results["random_state_match"] = False
+            results["errors"].append("Random state mismatch")
+            break
 
     return results

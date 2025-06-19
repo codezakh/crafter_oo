@@ -98,6 +98,14 @@ class World:
         self._mat_map: np.ndarray = np.zeros(self.area, np.uint8)
         self._obj_map: np.ndarray = np.zeros(self.area, np.uint32)
 
+    def set_random_state(self, state: Dict[str, Any]) -> None:
+        """Set the random state from a saved state.
+
+        Args:
+            state: Random state dictionary from numpy RandomState.get_state()
+        """
+        self.random.set_state(state)
+
     @property
     def objects(self) -> List[GameObject]:
         """Get a list of all active objects in the world.

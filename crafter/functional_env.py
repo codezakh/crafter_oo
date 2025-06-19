@@ -63,8 +63,8 @@ def initial_state(
     # Generate world
     worldgen.generate_world(world, player)
 
-    # Export and return the state
-    return export_world_state(world)
+    # Export and return the state with step_count=0
+    return export_world_state(world, step_count=0)
 
 
 def transition(
@@ -132,8 +132,8 @@ def transition(
         "reward": reward,
     }
 
-    # Export new state
-    next_state = export_world_state(world)
+    # Export new state with updated step count
+    next_state = export_world_state(world, step_count=step)
 
     return next_state, obs, reward, done, info
 
