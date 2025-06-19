@@ -267,8 +267,9 @@ class Player(Object):
         self._update_life_stats()
         self._degen_or_regen_health()
         for name, amount in self.inventory.items():
-            maxmium = constants.items[name]["max"]
-            self.inventory[name] = max(0, min(amount, maxmium))
+            if name in constants.items:
+                maxmium = constants.items[name]["max"]
+                self.inventory[name] = max(0, min(amount, maxmium))
         self._wake_up_when_hurt()
 
     def _update_life_stats(self):
