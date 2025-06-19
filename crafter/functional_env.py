@@ -27,13 +27,13 @@ class EnvConfig(NamedTuple):
 
 
 def initial_state(
-    area: Tuple[int, int], episode: int = 0, seed: Optional[int] = None
+    area: Tuple[int, int], episode: int = 1, seed: Optional[int] = None
 ) -> WorldState:
     """Create an initial world state.
 
     Args:
         area: Size of the world grid (width, height)
-        episode: Episode number for seeding
+        episode: Episode number for seeding (default: 1 to match regular env)
         seed: Random seed for world generation
 
     Returns:
@@ -49,8 +49,11 @@ def initial_state(
     episode_seed = hash((base_seed, episode)) % (2**31 - 1)
     world.reset(seed=episode_seed)
 
-    # Set initial daylight
-    world.daylight = 0.0
+    # Set initial daylight to match regular environment behavior
+    # Regular env calls _update_time() during reset with step=0
+    progress = (0 / 300) % 1 + 0.3
+    daylight = 1 - np.abs(np.cos(np.pi * progress)) ** 3
+    world.daylight = daylight
 
     # Create player at center
     center = (world.area[0] // 2, world.area[1] // 2)
@@ -435,11 +438,11 @@ class FunctionalEnv:
         """Get the list of action names."""
         return constants.actions
 
-    def initial(self, episode: int = 0) -> WorldState:
+    def initial(self, episode: int = 1) -> WorldState:
         """Create an initial world state.
 
         Args:
-            episode: Episode number for seeding
+            episode: Episode number for seeding (default: 1 to match regular env)
 
         Returns:
             Initial world state
