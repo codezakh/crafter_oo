@@ -56,7 +56,7 @@ def reconstruct_world_from_state(
 
     # First pass: create player first (if exists)
     player_obj = None
-    object_map: Dict[int, objects.Object] = {}  # entity_id -> object mapping
+    object_map: Dict[int, engine.GameObject] = {}  # entity_id -> object mapping
 
     # Find and create player first
     for obj_state in state.objects:
@@ -100,7 +100,7 @@ def _create_player_from_state(
 
 def _create_object_from_state(
     world: engine.World, obj_state, player_obj: Optional[objects.Player] = None
-) -> Optional[objects.Object]:
+) -> Optional[engine.GameObject]:
     """Create an object from its state representation.
 
     Args:
@@ -229,7 +229,7 @@ def reconstruct_world_with_helpers(
 
     # Reconstruct objects
     player_obj = None
-    object_map: Dict[int, objects.Object] = {}
+    object_map: Dict[int, engine.GameObject] = {}
 
     for obj_state in state.objects:
         if isinstance(obj_state, PlayerState):
