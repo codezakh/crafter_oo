@@ -6,6 +6,7 @@ from tests.helpers import (
     action_utils,
     assertion_utils,
     game_utils,
+    random_utils,
 )
 
 
@@ -115,6 +116,11 @@ def test_player_place_stone_fails_tile_occupied(env_fixture):
     player_utils.set_player_inventory_item(player, "stone", 1)
     initial_inventory = player.inventory.copy()
     initial_achievements = player.achievements.copy()
+
+    # Control cow's random behavior to prevent movement
+    # The cow's update() method calls self.random.uniform() < 0.5 to decide whether to move
+    # Setting uniform_value=1.0 ensures the cow will not move
+    cow.random = random_utils.DeterministicRandom(uniform_value=1.0)
 
     # Verify cow exists before placement attempt
     assertion_utils.assert_object_at_tile(world, (6, 5), objects.Cow)
