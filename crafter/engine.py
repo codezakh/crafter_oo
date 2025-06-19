@@ -17,6 +17,10 @@ class GameObject(Protocol):
     pos: np.ndarray  # Current position in the world
     removed: bool  # Whether the object has been removed from the world
 
+    def update(self) -> None:
+        """Update the object's state."""
+        pass
+
 
 class AttrDict(dict):
     """Dictionary subclass that allows attribute access to dictionary keys.

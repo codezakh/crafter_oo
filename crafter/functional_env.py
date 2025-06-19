@@ -57,7 +57,7 @@ class FunctionalEnv:
     def observation_space(self):
         """Get the observation space."""
         try:
-            import gym
+            import gymnasium as gym
 
             return gym.spaces.Box(0, 255, tuple(self._size) + (3,), np.uint8)
         except ImportError:
@@ -70,7 +70,7 @@ class FunctionalEnv:
     def action_space(self):
         """Get the action space."""
         try:
-            import gym
+            import gymnasium as gym
 
             return gym.spaces.Discrete(len(constants.actions))
         except ImportError:
