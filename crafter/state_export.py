@@ -130,6 +130,7 @@ class WorldState(BaseModel):
     """Represents the complete game world state."""
 
     area: Tuple[int, int]
+    chunk_size: Tuple[int, int]
     daylight: float
     materials: List[List[Optional[str]]]  # 2D grid of materials
     objects: List[
@@ -163,6 +164,7 @@ class WorldState(BaseModel):
         # Compare all fields except serialized_random_state
         return (
             self.area == other.area
+            and self.chunk_size == other.chunk_size
             and self.daylight == other.daylight
             and self.materials == other.materials
             and sorted(self.objects, key=lambda x: x.entity_id)
@@ -288,6 +290,7 @@ def export_world_state(world: engine.World, step_count: int = 0) -> WorldState:
         player=player_state,
         step_count=step_count,
         serialized_random_state=serialized_random_state,
+        chunk_size=world._chunk_size,
     )
 
 

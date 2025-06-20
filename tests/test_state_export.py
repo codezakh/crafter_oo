@@ -190,6 +190,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
 
@@ -235,6 +236,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
 
@@ -244,6 +246,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
 
@@ -260,6 +263,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_different_area
@@ -271,6 +275,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_different_daylight
@@ -287,6 +292,7 @@ class TestWorldState:
             materials=different_materials,
             objects=[player, cow],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_different_materials
@@ -304,6 +310,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow_different_health],
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_different_object_health
@@ -315,6 +322,7 @@ class TestWorldState:
             materials=materials,
             objects=[player],  # Missing cow
             player=player,
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_missing_object
@@ -327,6 +335,7 @@ class TestWorldState:
             objects=[player, cow],
             player=player,
             step_count=5,  # Different step count
+            chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
         assert world_state_1 != world_state_different_step
