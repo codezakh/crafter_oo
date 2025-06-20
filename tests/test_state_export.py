@@ -202,6 +202,140 @@ class TestWorldState:
         assert len(world_state.objects) == 2
         assert world_state.player is player
 
+    def test_world_state_equality(self):
+        """Test WorldState equality with __eq__ method."""
+        materials: List[List[Optional[str]]] = [
+            ["grass", "water", "stone"],
+            ["grass", "tree", "grass"],
+            ["sand", "grass", "coal"],
+        ]
+
+        player = PlayerState(
+            entity_id=1,
+            position=Position(x=1, y=1),
+            health=9,
+            inventory=Inventory(health=9, food=9),
+            facing=Position(x=0, y=1),
+            action="noop",
+            sleeping=False,
+            achievements=Achievements(),
+        )
+
+        cow = CowState(
+            entity_id=2,
+            position=Position(x=2, y=2),
+            health=3,
+            inventory=Inventory(health=3),
+        )
+
+        # Create two identical world states
+        world_state_1 = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=materials,
+            objects=[player, cow],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+
+        world_state_2 = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=materials,
+            objects=[player, cow],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+
+        # WorldState should be equal to itself
+        assert world_state_1 == world_state_1
+
+        # Two identical WorldStates should be equal (ignoring random state)
+        assert world_state_1 == world_state_2
+
+        # Test inequality with different area
+        world_state_different_area = WorldState(
+            area=(4, 4),  # Different area
+            daylight=0.5,
+            materials=materials,
+            objects=[player, cow],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_different_area
+
+        # Test inequality with different daylight
+        world_state_different_daylight = WorldState(
+            area=(3, 3),
+            daylight=0.7,  # Different daylight
+            materials=materials,
+            objects=[player, cow],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_different_daylight
+
+        # Test inequality with different materials
+        different_materials: List[List[Optional[str]]] = [
+            ["grass", "water", "stone"],
+            ["grass", "tree", "grass"],
+            ["sand", "grass", "iron"],  # Different material
+        ]
+        world_state_different_materials = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=different_materials,
+            objects=[player, cow],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_different_materials
+
+        # Test inequality with different object health
+        cow_different_health = CowState(
+            entity_id=2,
+            position=Position(x=2, y=2),
+            health=5,  # Different health
+            inventory=Inventory(health=3),
+        )
+        world_state_different_object_health = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=materials,
+            objects=[player, cow_different_health],
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_different_object_health
+
+        # Test inequality with missing object
+        world_state_missing_object = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=materials,
+            objects=[player],  # Missing cow
+            player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_missing_object
+
+        # Test inequality with different step count
+        world_state_different_step = WorldState(
+            area=(3, 3),
+            daylight=0.5,
+            materials=materials,
+            objects=[player, cow],
+            player=player,
+            step_count=5,  # Different step count
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
+        )
+        assert world_state_1 != world_state_different_step
+
+        # Test inequality with different type
+        assert world_state_1 != "not a WorldState"
+        assert world_state_1 != 42
+        assert world_state_1 != None
+
 
 class TestExportFunctions:
     """Test the export functions with a real game world."""

@@ -146,7 +146,8 @@ class WorldState(BaseModel):
     player: Optional[PlayerState] = None
     step_count: int = Field(default=0, description="Current step count in the episode")
     serialized_random_state: str = Field(
-        description="Base64 encoded pickle of numpy RandomState"
+        description="Base64 encoded pickle of numpy RandomState",
+        repr=False,
     )
 
     @property
@@ -154,6 +155,21 @@ class WorldState(BaseModel):
         """Deserialize the random state."""
         state_bytes = base64.b64decode(self.serialized_random_state)
         return pickle.loads(state_bytes)
+
+    def __eq__(self, other: Any) -> bool:
+        if not isinstance(other, WorldState):
+            return False
+
+        # Compare all fields except serialized_random_state
+        return (
+            self.area == other.area
+            and self.daylight == other.daylight
+            and self.materials == other.materials
+            and sorted(self.objects, key=lambda x: x.entity_id)
+            == sorted(other.objects, key=lambda x: x.entity_id)
+            and self.step_count == other.step_count
+            and self.player == other.player
+        )
 
 
 def _position_from_numpy(pos: np.ndarray) -> Position:
