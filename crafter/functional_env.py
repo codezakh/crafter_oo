@@ -80,6 +80,8 @@ def transition(state: WorldState, action: int) -> WorldState:
     Returns:
         Next world state
     """
+    state.step_count += 1
+
     # Reconstruct world from state
     world = reconstruct_world_from_state(state)
 
@@ -110,7 +112,7 @@ def transition(state: WorldState, action: int) -> WorldState:
     if state.step_count % 10 == 0:
         _balance_chunks(world, player)
 
-    return export_world_state(world, step_count=state.step_count + 1, view=state.view)
+    return export_world_state(world, step_count=state.step_count, view=state.view)
 
 
 def transition_impure(

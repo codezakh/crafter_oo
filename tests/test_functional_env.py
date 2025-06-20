@@ -13,71 +13,51 @@ from crafter.functional_env import (
     FunctionalEnv,
     initial_state,
     transition_impure,
-    # initial_state_conv,
-    # transition_conv,
-    # render_conv,
 )
+from crafter import Env
+from crafter.state_export import export_world_state
+from crafter.functional_env import transition
 
 
-def test_functional_env():
-    """Test the functional environment with a random agent."""
-    print("Testing Functional Crafter Environment...")
+def test_functional_transition_matches_real_env():
+    """Test that the functional environment's transition matches the real environment."""
 
-    # Create environment
-    env = FunctionalEnv(area=(32, 32), length=1000, seed=42)
+    # Create regular environment with fixed seed
+    env = Env(area=(9, 9), length=1000, seed=42)
+    env.reset()
 
-    print(f"Action space: {env.action_space}")
-    print(f"Observation space: {env.observation_space}")
-    print(f"Available actions: {env.action_names}")
+    # Export initial state
+    step_count = env._step if env._step is not None else 0
 
-    # Test initial state
-    print("\nCreating initial state...")
-    state = env.initial(episode=0)
-    print(f"Initial state area: {state.size}")
-    print(f"Initial state objects: {len(state.objects)}")
+    state = export_world_state(env._world, view=tuple(env._view), step_count=step_count)
 
-    # Find player in initial state
-    player = None
-    for obj in state.objects:
-        if hasattr(obj, "entity_id") and hasattr(obj, "position"):
-            print(f"Object {obj.entity_id}: {type(obj).__name__} at {obj.position}")
-            if hasattr(obj, "inventory") and hasattr(obj.inventory, "health"):
-                player = obj
-                break
+    action = 0  # execute a no-op
+    env.step(action)
 
-    if player:
-        print(f"Player found at {player.position} with health {player.health}")
-    else:
-        print("No player found in initial state!")
-        return
+    # Export the expected state after the action
+    assert env._step is not None
+    expected_state = export_world_state(
+        env._world, view=tuple(env._view), step_count=env._step
+    )
 
-    # Test a few transitions
-    print("\nTesting transitions...")
-    random = np.random.RandomState(42)
+    # Use functional environment's transition function
+    projected_state = transition(state, action)
 
-    for step in range(10):
-        # Choose random action
-        action = random.randint(0, len(env.action_names))
-        action_name = env.action_names[action]
+    # Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
+    def dump_and_sort(state):
+        d = state.model_dump(exclude={"serialized_random_state"})
+        if "objects" in d and isinstance(d["objects"], list):
+            d["objects"] = sorted(d["objects"], key=lambda o: o.get("entity_id", 0))
+        if d.get("player") and isinstance(d["player"], dict):
+            # Ensure player dict is sorted for consistency (optional, not strictly needed)
+            d["player"] = dict(sorted(d["player"].items()))
+        return d
 
-        print(f"Step {step}: Action {action} ({action_name})")
+    actual_dict = dump_and_sort(projected_state)
+    expected_dict = dump_and_sort(expected_state)
 
-        # Apply transition
-        next_state, obs, reward, done, info = env.transition(state, action, step)
-
-        print(f"  Reward: {reward:.3f}")
-        print(f"  Done: {done}")
-        print(f"  Player health: {info['inventory']['health']}")
-        print(f"  Player position: {info['player_pos']}")
-
-        # Update state
-        state = next_state
-
-        if done:
-            print("Episode finished!")
-            break
-
-    print("\nFunctional environment test completed successfully!")
+    # Compare the two dicts with detailed debugging
+    assert actual_dict == expected_dict
 
 
 def benchmark_functional_vs_original():
@@ -123,7 +103,3 @@ def benchmark_functional_vs_original():
 
     except ImportError as e:
         print(f"Could not import original environment: {e}")
-
-
-if __name__ == "__main__":
-    benchmark_functional_vs_original()

@@ -5,7 +5,7 @@ This module provides Pydantic models to represent the complete game state
 and utilities to export the state from a live game instance.
 """
 
-from typing import Dict, List, Optional, Tuple, Union, Any, cast
+from typing import Dict, List, Optional, Tuple, Union, Any, cast, Literal, Annotated
 import numpy as np
 from pydantic import BaseModel, Field
 import pickle
@@ -76,7 +76,7 @@ class BaseObjectState(BaseModel):
     entity_id: int
     position: Position
     health: int
-    inventory: Inventory
+    name: Literal["base"] = "base"
 
 
 class PlayerState(BaseObjectState):
@@ -86,30 +86,35 @@ class PlayerState(BaseObjectState):
     action: str
     sleeping: bool
     achievements: Achievements
+    inventory: Inventory
+    name: Literal["player"] = "player"
 
 
 class CowState(BaseObjectState):
     """Represents a cow's state."""
 
-    pass
+    name: Literal["cow"] = "cow"
 
 
 class ZombieState(BaseObjectState):
     """Represents a zombie's state."""
 
     cooldown: int
+    name: Literal["zombie"] = "zombie"
 
 
 class SkeletonState(BaseObjectState):
     """Represents a skeleton's state."""
 
     reload: int
+    name: Literal["skeleton"] = "skeleton"
 
 
 class ArrowState(BaseObjectState):
     """Represents an arrow's state."""
 
     facing: Position
+    name: Literal["arrow"] = "arrow"
 
 
 class PlantState(BaseObjectState):
@@ -117,12 +122,13 @@ class PlantState(BaseObjectState):
 
     grown: int
     ripe: bool
+    name: Literal["plant"] = "plant"
 
 
 class FenceState(BaseObjectState):
     """Represents a fence's state."""
 
-    pass
+    name: Literal["fence"] = "fence"
 
 
 class WorldState(BaseModel):
@@ -134,14 +140,17 @@ class WorldState(BaseModel):
     daylight: float
     materials: List[List[Optional[str]]]  # 2D grid of materials
     objects: List[
-        Union[
-            PlayerState,
-            CowState,
-            ZombieState,
-            SkeletonState,
-            ArrowState,
-            PlantState,
-            FenceState,
+        Annotated[
+            Union[
+                PlayerState,
+                CowState,
+                ZombieState,
+                SkeletonState,
+                ArrowState,
+                PlantState,
+                FenceState,
+            ],
+            Field(discriminator="name"),
         ]
     ]
     player: Optional[PlayerState] = None

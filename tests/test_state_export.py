@@ -21,8 +21,6 @@ from crafter.state_export import (
     FenceState,
     WorldState,
     export_world_state,
-    export_world_state_to_dict,
-    export_world_state_to_json,
     _serialize_random_state,
 )
 
@@ -121,7 +119,6 @@ class TestObjectStates:
             entity_id=2,
             position=Position(x=15, y=25),
             health=3,
-            inventory=Inventory(health=3),
         )
         assert cow.entity_id == 2
         assert cow.position.x == 15
@@ -134,7 +131,6 @@ class TestObjectStates:
             entity_id=3,
             position=Position(x=20, y=30),
             health=5,
-            inventory=Inventory(health=5),
             cooldown=2,
         )
         assert zombie.entity_id == 3
@@ -146,7 +142,6 @@ class TestObjectStates:
             entity_id=4,
             position=Position(x=25, y=35),
             health=1,
-            inventory=Inventory(health=1),
             grown=150,
             ripe=False,
         )
@@ -181,7 +176,6 @@ class TestWorldState:
             entity_id=2,
             position=Position(x=2, y=2),
             health=3,
-            inventory=Inventory(health=3),
         )
 
         world_state = WorldState(
@@ -227,7 +221,6 @@ class TestWorldState:
             entity_id=2,
             position=Position(x=2, y=2),
             health=3,
-            inventory=Inventory(health=3),
         )
 
         # Create two identical world states
@@ -308,7 +301,6 @@ class TestWorldState:
             entity_id=2,
             position=Position(x=2, y=2),
             health=5,  # Different health
-            inventory=Inventory(health=3),
         )
         world_state_different_object_health = WorldState(
             size=(3, 3),
