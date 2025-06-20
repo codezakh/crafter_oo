@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 def reconstruct_world_from_state(
-    state: WorldState, chunk_size: tuple = (2, 2)
+    state: WorldState,
 ) -> engine.World:
     """Reconstruct a complete game world from an exported state.
 
@@ -45,7 +45,9 @@ def reconstruct_world_from_state(
     """
     # Create new world
     world = engine.World(
-        area=state.area, materials=list(constants.materials), chunk_size=chunk_size
+        area=state.area,
+        materials=list(constants.materials),
+        chunk_size=state.chunk_size,
     )
 
     # Set daylight
@@ -121,7 +123,7 @@ def reconstruct_env_from_state(
     )
 
     # Reconstruct the world
-    world = reconstruct_world_from_state(state, chunk_size=(12, 12))
+    world = reconstruct_world_from_state(state)
 
     # Replace the environment's world
     env_instance._world = world
@@ -261,7 +263,7 @@ def _restore_player_state(player: objects.Player, player_state) -> None:
 
 
 def reconstruct_world_with_helpers(
-    state: WorldState, chunk_size: tuple = (2, 2)
+    state: WorldState,
 ) -> engine.World:
     """Reconstruct a world using the helper utilities for better testing and validation.
 
@@ -279,11 +281,13 @@ def reconstruct_world_with_helpers(
         from tests.helpers import world_utils, player_utils
     except ImportError:
         # If helpers aren't available, fall back to basic reconstruction
-        return reconstruct_world_from_state(state, chunk_size)
+        return reconstruct_world_from_state(state)
 
     # Create new world
     world = engine.World(
-        area=state.area, materials=list(constants.materials), chunk_size=chunk_size
+        area=state.area,
+        materials=list(constants.materials),
+        chunk_size=state.chunk_size,
     )
 
     # Set daylight

@@ -82,7 +82,7 @@ def transition(
         Tuple of (next_state, observation, reward, done, info)
     """
     # Reconstruct world from state
-    world = reconstruct_world_from_state(state, chunk_size=(12, 12))
+    world = reconstruct_world_from_state(state)
 
     # Find the player
     player = None
@@ -148,7 +148,7 @@ def observation(state: WorldState, config: EnvConfig) -> np.ndarray:
     Returns:
         Observation as numpy array
     """
-    world = reconstruct_world_from_state(state, chunk_size=(12, 12))
+    world = reconstruct_world_from_state(state)
 
     # Find the player
     player = None
@@ -221,7 +221,7 @@ def render(state: WorldState, config: EnvConfig) -> np.ndarray:
     Returns:
         Rendered image as numpy array
     """
-    world = reconstruct_world_from_state(state, chunk_size=(12, 12))
+    world = reconstruct_world_from_state(state)
 
     # Find the player
     player = None
