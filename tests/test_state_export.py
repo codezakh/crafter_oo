@@ -23,6 +23,7 @@ from crafter.state_export import (
     export_world_state,
     export_world_state_to_dict,
     export_world_state_to_json,
+    _serialize_random_state,
 )
 
 
@@ -189,6 +190,7 @@ class TestWorldState:
             materials=materials,
             objects=[player, cow],
             player=player,
+            serialized_random_state=_serialize_random_state(np.random.RandomState()),
         )
 
         assert world_state.area == (3, 3)
