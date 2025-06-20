@@ -68,7 +68,7 @@ def initial_state(
 
 
 def transition(
-    state: WorldState, action: int, step: int, config: EnvConfig
+    state: WorldState, action: int, config: EnvConfig
 ) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
     """Apply an action to the current state and return the next state.
 
@@ -95,7 +95,7 @@ def transition(
         raise ValueError("No player found in world state")
 
     # Update time
-    progress = (step / 300) % 1 + 0.3
+    progress = (state.step_count / 300) % 1 + 0.3
     daylight = 1 - np.abs(np.cos(np.pi * progress)) ** 3
     world.daylight = daylight
 
@@ -108,7 +108,7 @@ def transition(
             obj.update()
 
     # Balance chunks every 10 steps
-    if step % 10 == 0:
+    if state.step_count % 10 == 0:
         _balance_chunks(world, player)
 
     # Generate observation
@@ -119,7 +119,7 @@ def transition(
 
     # Check if done
     dead = player.health <= 0
-    over = config.length and step >= config.length
+    over = config.length and state.step_count >= config.length
     done = bool(dead or over)
 
     # Create info dict
@@ -133,7 +133,7 @@ def transition(
     }
 
     # Export new state with updated step count
-    next_state = export_world_state(world, step_count=step)
+    next_state = export_world_state(world, step_count=state.step_count + 1)
 
     return next_state, obs, reward, done, info
 
@@ -462,7 +462,7 @@ class FunctionalEnv:
         Returns:
             Tuple of (next_state, observation, reward, done, info)
         """
-        return transition(state, action, step, self._config)
+        return transition(state, action, self._config)
 
     def render(self, state: WorldState) -> np.ndarray:
         """Render the current state as an image.
@@ -526,7 +526,7 @@ def transition_conv(
         length=length,
         seed=seed,
     )
-    return transition(state, action, step, config)
+    return transition(state, action, config)
 
 
 def render_conv(state: WorldState, size: Tuple[int, int] = (64, 64)) -> np.ndarray:
