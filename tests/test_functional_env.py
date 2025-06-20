@@ -26,23 +26,6 @@ def test_functional_transition_matches_real_env():
     env = Env(area=(9, 9), length=1000, seed=42)
     env.reset()
 
-    # Export initial state
-    step_count = env._step if env._step is not None else 0
-
-    state = export_world_state(env._world, view=tuple(env._view), step_count=step_count)
-
-    action = 0  # execute a no-op
-    env.step(action)
-
-    # Export the expected state after the action
-    assert env._step is not None
-    expected_state = export_world_state(
-        env._world, view=tuple(env._view), step_count=env._step
-    )
-
-    # Use functional environment's transition function
-    projected_state = transition(state, action)
-
     # Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
     def dump_and_sort(state):
         d = state.model_dump(exclude={"serialized_random_state"})
@@ -53,11 +36,32 @@ def test_functional_transition_matches_real_env():
             d["player"] = dict(sorted(d["player"].items()))
         return d
 
-    actual_dict = dump_and_sort(projected_state)
-    expected_dict = dump_and_sort(expected_state)
+    for _ in range(1000):
 
-    # Compare the two dicts with detailed debugging
-    assert actual_dict == expected_dict
+        # Export initial state
+        step_count = env._step if env._step is not None else 0
+
+        state = export_world_state(
+            env._world, view=tuple(env._view), step_count=step_count
+        )
+
+        action = 0  # execute a no-op
+        env.step(action)
+
+        # Export the expected state after the action
+        assert env._step is not None
+        expected_state = export_world_state(
+            env._world, view=tuple(env._view), step_count=env._step
+        )
+
+        # Use functional environment's transition function
+        projected_state = transition(state, action)
+
+        actual_dict = dump_and_sort(projected_state)
+        expected_dict = dump_and_sort(expected_state)
+
+        # Compare the two dicts with detailed debugging
+        assert actual_dict == expected_dict
 
 
 def benchmark_functional_vs_original():
