@@ -160,7 +160,7 @@ def observation(state: WorldState, config: EnvConfig) -> np.ndarray:
     if player is None:
         raise ValueError("No player found in world state")
 
-    return _render(world, player, config)
+    return _render(world, player, config.view, config.size)
 
 
 def reward_function(state: WorldState, config: EnvConfig) -> float:
@@ -233,32 +233,35 @@ def render(state: WorldState, config: EnvConfig) -> np.ndarray:
     if player is None:
         raise ValueError("No player found in world state")
 
-    return _render(world, player, config)
+    return _render(world, player, config.view, config.size)
 
 
 def _render(
-    world: engine.World, player: objects.Player, config: EnvConfig
+    world: engine.World,
+    player: objects.Player,
+    view_dims: Tuple[int, int],
+    size_dims: Tuple[int, int],
 ) -> np.ndarray:
     """Internal rendering method."""
-    size = np.array(config.size)
-    unit = size // np.array(config.view)
+    size = np.array(size_dims)
+    unit = size // np.array(view_dims)
     canvas = np.zeros(tuple(size) + (3,), np.uint8)
 
     # Create textures (this is stateless)
     textures = engine.Textures(constants.root / "assets")
 
     # Create new view instances with the current world
-    item_rows = int(np.ceil(len(constants.items) / config.view[0]))
+    item_rows = int(np.ceil(len(constants.items) / view_dims[0]))
     local_view = engine.LocalView(
-        world, textures, [config.view[0], config.view[1] - item_rows]
+        world, textures, [view_dims[0], view_dims[1] - item_rows]
     )
-    item_view = engine.ItemView(textures, [config.view[0], item_rows])
+    item_view = engine.ItemView(textures, [view_dims[0], item_rows])
 
     local_view_img = local_view(player, unit)
     item_view_img = item_view(player.inventory, unit)
     view = np.concatenate([local_view_img, item_view_img], 1)
 
-    border = (size - (size // np.array(config.view)) * np.array(config.view)) // 2
+    border = (size - (size // np.array(view_dims)) * np.array(view_dims)) // 2
     (x, y), (w, h) = border, view.shape[:2]
     canvas[x : x + w, y : y + h] = view
 
