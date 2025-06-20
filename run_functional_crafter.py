@@ -10,7 +10,7 @@ import argparse
 import numpy as np
 import pygame
 
-from crafter.functional_env import FunctionalEnv
+from crafter.functional_env import initial_state, transition, observation
 
 
 def main():
@@ -21,11 +21,6 @@ def main():
     parser.add_argument("--length", type=int, default=10000)
     args = parser.parse_args()
 
-    # Create functional environment
-    env = FunctionalEnv(
-        area=args.area, size=args.size, length=args.length, seed=args.seed
-    )
-
     # Initialize pygame
     pygame.init()
     screen = pygame.display.set_mode(args.size)
@@ -33,7 +28,7 @@ def main():
     clock = pygame.time.Clock()
 
     # Create initial state
-    state = env.initial(episode=0)
+    state = initial_state(area=args.area)
     step = 0
 
     # Action mapping
@@ -75,24 +70,13 @@ def main():
                     running = False
                 elif event.key in action_map:
                     action = action_map[event.key]
-                    action_name = env.action_names[action]
-                    print(f"Action: {action_name}")
 
                     # Apply transition
-                    state, obs, reward, done, info = env.transition(state, action, step)
+                    state = transition(state, action)
                     step += 1
 
-                    print(f"Step: {step}, Reward: {reward:.3f}")
-                    print(f"Health: {info['inventory']['health']}")
-                    print(f"Position: {info['player_pos']}")
-
-                    if done:
-                        print("Episode finished!")
-                        state = env.initial(episode=1)  # Start new episode
-                        step = 0
-
         # Render current state
-        obs = env.render(state)
+        obs = observation(state, render_size=(128, 128))
 
         # Convert to pygame surface
         obs = np.transpose(obs, (1, 0, 2))  # Transpose for pygame
