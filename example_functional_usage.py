@@ -45,13 +45,13 @@ def main():
         action = np.random.randint(0, 17)  # 17 possible actions
 
         # Apply transition
-        next_state, obs, reward, done, info = transition(state, action, step, config)
+        next_state, obs, reward, done, info = transition(state, action, config)
 
         # Compute reward separately (demonstrating function separation)
         computed_reward = reward_function(next_state, config)
 
         # Generate observation separately (demonstrating function separation)
-        computed_obs = observation(next_state, config)
+        computed_obs = observation(next_state, config.view)
 
         # Render separately (demonstrating function separation)
         rendered_img = render(next_state, config)

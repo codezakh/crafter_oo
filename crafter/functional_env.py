@@ -112,7 +112,7 @@ def transition(
         _balance_chunks(world, player)
 
     # Generate observation
-    obs = observation(state, config)
+    obs = observation(state, config.view)
 
     # Compute reward
     reward = reward_function(state, config) if config.reward else 0.0
@@ -138,7 +138,7 @@ def transition(
     return next_state, obs, reward, done, info
 
 
-def observation(state: WorldState, config: EnvConfig) -> np.ndarray:
+def observation(state: WorldState, view: Tuple[int, int]) -> np.ndarray:
     """Generate an observation from the current state.
 
     Args:
@@ -160,7 +160,7 @@ def observation(state: WorldState, config: EnvConfig) -> np.ndarray:
     if player is None:
         raise ValueError("No player found in world state")
 
-    return _render(world, player, config.view, config.size)
+    return _render(world, player, view, state.area)
 
 
 def reward_function(state: WorldState, config: EnvConfig) -> float:
