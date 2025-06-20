@@ -27,7 +27,10 @@ class EnvConfig(NamedTuple):
 
 
 def initial_state(
-    area: Tuple[int, int], episode: int = 1, seed: Optional[int] = None
+    area: Tuple[int, int] = (64, 64),
+    view: Tuple[int, int] = (9, 9),
+    episode: int = 1,
+    seed: Optional[int] = None,
 ) -> WorldState:
     """Create an initial world state.
 
@@ -64,22 +67,18 @@ def initial_state(
     worldgen.generate_world(world, player)
 
     # Export and return the state with step_count=0
-    return export_world_state(world, step_count=0)
+    return export_world_state(world, view=view, step_count=0)
 
 
-def transition(
-    state: WorldState, action: int, config: EnvConfig
-) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
+def transition(state: WorldState, action: int) -> WorldState:
     """Apply an action to the current state and return the next state.
 
     Args:
         state: Current world state
         action: Action index to apply
-        step: Current step number
-        config: Environment configuration
 
     Returns:
-        Tuple of (next_state, observation, reward, done, info)
+        Next world state
     """
     # Reconstruct world from state
     world = reconstruct_world_from_state(state)
@@ -104,41 +103,63 @@ def transition(
 
     # Update objects near player
     for obj in world.objects:
-        if hasattr(obj, "update") and player.distance(obj) < 2 * max(config.view):
+        if hasattr(obj, "update") and player.distance(obj) < 2 * max(state.view):
             obj.update()
 
     # Balance chunks every 10 steps
     if state.step_count % 10 == 0:
         _balance_chunks(world, player)
 
+    return export_world_state(world, step_count=state.step_count + 1, view=state.view)
+
+
+def transition_impure(
+    state: WorldState, action: int, config: EnvConfig
+) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
+    """Apply an action to the current state and return the next state.
+
+    Args:
+        state: Current world state
+        action: Action index to apply
+        step: Current step number
+        config: Environment configuration
+
+    Returns:
+        Tuple of (next_state, observation, reward, done, info)
+    """
+    next_state = transition(state, action)
+
     # Generate observation
-    obs = observation(state, config.view)
+    obs = observation(next_state, config.view, config.size)
 
     # Compute reward
-    reward = reward_function(state, config) if config.reward else 0.0
+    reward = reward_function(next_state, config) if config.reward else 0.0
 
     # Check if done
-    dead = player.health <= 0
-    over = config.length and state.step_count >= config.length
+    dead = next_state.player.health <= 0 if next_state.player else False
+    over = config.length and next_state.step_count >= config.length
     done = bool(dead or over)
 
     # Create info dict
     info = {
-        "inventory": player.inventory.copy(),
-        "achievements": player.achievements.copy(),
+        "inventory": (
+            next_state.player.inventory.model_dump() if next_state.player else None
+        ),
+        "achievements": (
+            next_state.player.achievements.model_dump() if next_state.player else None
+        ),
         "discount": 1 - float(dead),
-        "semantic": _create_semantic_view(world),
-        "player_pos": tuple(player.pos),
+        # "semantic": _create_semantic_view(world),
+        "player_pos": tuple(next_state.player.position) if next_state.player else None,
         "reward": reward,
     }
-
-    # Export new state with updated step count
-    next_state = export_world_state(world, step_count=state.step_count + 1)
 
     return next_state, obs, reward, done, info
 
 
-def observation(state: WorldState, view: Tuple[int, int]) -> np.ndarray:
+def observation(
+    state: WorldState, view: Tuple[int, int], render_size: Tuple[int, int]
+) -> np.ndarray:
     """Generate an observation from the current state.
 
     Args:
@@ -160,7 +181,7 @@ def observation(state: WorldState, view: Tuple[int, int]) -> np.ndarray:
     if player is None:
         raise ValueError("No player found in world state")
 
-    return _render(world, player, view, state.area)
+    return _render(world, player, view, render_size)
 
 
 def reward_function(state: WorldState, config: EnvConfig) -> float:
@@ -240,10 +261,10 @@ def _render(
     world: engine.World,
     player: objects.Player,
     view_dims: Tuple[int, int],
-    size_dims: Tuple[int, int],
+    render_size: Tuple[int, int],
 ) -> np.ndarray:
     """Internal rendering method."""
-    size = np.array(size_dims)
+    size = np.array(render_size)
     unit = size // np.array(view_dims)
     canvas = np.zeros(tuple(size) + (3,), np.uint8)
 
@@ -450,7 +471,12 @@ class FunctionalEnv:
         Returns:
             Initial world state
         """
-        return initial_state(self._area, episode, self._config.seed)
+        return initial_state(
+            area=self._area,
+            episode=episode,
+            seed=self._config.seed,
+            view=self._config.view,
+        )
 
     def transition(
         self, state: WorldState, action: int, step: int
@@ -465,7 +491,7 @@ class FunctionalEnv:
         Returns:
             Tuple of (next_state, observation, reward, done, info)
         """
-        return transition(state, action, self._config)
+        return transition_impure(state, action, self._config)
 
     def render(self, state: WorldState) -> np.ndarray:
         """Render the current state as an image.
@@ -477,70 +503,3 @@ class FunctionalEnv:
             Rendered image as numpy array
         """
         return render(state, self._config)
-
-
-# Convenience functions for easy usage
-def initial_state_conv(
-    area: Tuple[int, int] = (64, 64), seed: Optional[int] = None
-) -> WorldState:
-    """Create an initial world state.
-
-    Args:
-        area: Size of the world grid
-        seed: Random seed
-
-    Returns:
-        Initial world state
-    """
-    return initial_state(area, seed=seed)
-
-
-def transition_conv(
-    state: WorldState,
-    action: int,
-    step: int,
-    area: Tuple[int, int] = (64, 64),
-    view: Tuple[int, int] = (9, 9),
-    size: Tuple[int, int] = (64, 64),
-    reward: bool = True,
-    length: int = 10000,
-    seed: Optional[int] = None,
-) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
-    """Apply an action to a state and return the next state.
-
-    Args:
-        state: Current world state
-        action: Action index to apply
-        step: Current step number
-        area: World area size
-        view: View size
-        size: Observation size
-        reward: Whether to compute rewards
-        length: Maximum episode length
-        seed: Random seed
-
-    Returns:
-        Tuple of (next_state, observation, reward, done, info)
-    """
-    config = EnvConfig(
-        view=view,
-        size=size,
-        reward=reward,
-        length=length,
-        seed=seed,
-    )
-    return transition(state, action, config)
-
-
-def render_conv(state: WorldState, size: Tuple[int, int] = (64, 64)) -> np.ndarray:
-    """Render a world state as an image.
-
-    Args:
-        state: World state to render
-        size: Size of the output image
-
-    Returns:
-        Rendered image as numpy array
-    """
-    config = EnvConfig(size=size)
-    return render(state, config)

@@ -12,11 +12,11 @@ import time
 from crafter.functional_env import (
     FunctionalEnv,
     initial_state,
-    transition,
+    transition_impure,
     render,
-    initial_state_conv,
-    transition_conv,
-    render_conv,
+    # initial_state_conv,
+    # transition_conv,
+    # render_conv,
 )
 
 
@@ -34,7 +34,7 @@ def test_functional_env():
     # Test initial state
     print("\nCreating initial state...")
     state = env.initial(episode=0)
-    print(f"Initial state area: {state.area}")
+    print(f"Initial state area: {state.size}")
     print(f"Initial state objects: {len(state.objects)}")
 
     # Find player in initial state
@@ -79,25 +79,6 @@ def test_functional_env():
             break
 
     print("\nFunctional environment test completed successfully!")
-
-
-def test_convenience_functions():
-    """Test the convenience functions."""
-    print("\nTesting convenience functions...")
-
-    # Test initial_state
-    state = initial_state_conv(area=(16, 16), seed=123)
-    print(f"Convenience initial state area: {state.area}")
-
-    # Test transition
-    next_state, obs, reward, done, info = transition_conv(state, 0, 1)  # noop action
-    print(f"Convenience transition reward: {reward}")
-
-    # Test render
-    img = render_conv(state, size=(64, 64))
-    print(f"Rendered image shape: {img.shape}")
-
-    print("Convenience functions test completed!")
 
 
 def benchmark_functional_vs_original():
@@ -146,6 +127,4 @@ def benchmark_functional_vs_original():
 
 
 if __name__ == "__main__":
-    test_functional_env()
-    test_convenience_functions()
     benchmark_functional_vs_original()

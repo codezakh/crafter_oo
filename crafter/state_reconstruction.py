@@ -6,7 +6,6 @@ from an exported state, including handling object relationships.
 """
 
 from typing import Dict, Optional, Any, TYPE_CHECKING
-import numpy as np
 
 from . import engine, objects, constants
 from .state_export import (
@@ -45,7 +44,7 @@ def reconstruct_world_from_state(
     """
     # Create new world
     world = engine.World(
-        area=state.area,
+        area=state.size,
         materials=list(constants.materials),
         chunk_size=state.chunk_size,
     )
@@ -57,8 +56,8 @@ def reconstruct_world_from_state(
     world.set_random_state(state.random_state.get_state())
 
     # Reconstruct materials
-    for x in range(state.area[0]):
-        for y in range(state.area[1]):
+    for x in range(state.size[0]):
+        for y in range(state.size[1]):
             material = state.materials[x][y]
             if material is not None:
                 world[(x, y)] = material
@@ -278,14 +277,14 @@ def reconstruct_world_with_helpers(
         A new World instance with the reconstructed state
     """
     try:
-        from tests.helpers import world_utils, player_utils
+        from tests.helpers import world_utils
     except ImportError:
         # If helpers aren't available, fall back to basic reconstruction
         return reconstruct_world_from_state(state)
 
     # Create new world
     world = engine.World(
-        area=state.area,
+        area=state.size,
         materials=list(constants.materials),
         chunk_size=state.chunk_size,
     )
@@ -297,8 +296,8 @@ def reconstruct_world_with_helpers(
     world.set_random_state(state.random_state.get_state())
 
     # Reconstruct materials using helper
-    for x in range(state.area[0]):
-        for y in range(state.area[1]):
+    for x in range(state.size[0]):
+        for y in range(state.size[1]):
             material = state.materials[x][y]
             if material is not None:
                 world_utils.set_tile_material(world, (x, y), material)
@@ -469,7 +468,7 @@ def validate_reconstruction(
 
         if orig_player.inventory != recon_player.inventory:
             results["player_state_match"] = False
-            results["errors"].append(f"Player inventory mismatch")
+            results["errors"].append("Player inventory mismatch")
 
     # Check object positions
     orig_positions = [(type(obj), tuple(obj.pos)) for obj in original_world.objects]
@@ -479,7 +478,7 @@ def validate_reconstruction(
 
     if set(orig_positions) != set(recon_positions):
         results["object_positions_match"] = False
-        results["errors"].append(f"Object positions mismatch")
+        results["errors"].append("Object positions mismatch")
 
     # Check random state
     # Test that both random states generate the same sequence

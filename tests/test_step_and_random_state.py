@@ -25,7 +25,7 @@ def test_step_count_and_random_state_export_import():
 
     # Export state
     step_count = env._step if env._step is not None else 0
-    state = export_world_state(env._world, step_count=step_count)
+    state = export_world_state(env._world, step_count=step_count, view=tuple(env._view))
 
     # Verify step count is exported
     assert state.step_count == step_count
@@ -68,7 +68,7 @@ def test_step_count_and_random_state_determinism():
 
     # Export state
     step_count = env._step if env._step is not None else 0
-    state = export_world_state(env._world, step_count=step_count)
+    state = export_world_state(env._world, step_count=step_count, view=tuple(env._view))
 
     # Reconstruct environment
     reconstructed_env = reconstruct_env_from_state(state)
@@ -81,8 +81,14 @@ def test_step_count_and_random_state_determinism():
     # Export state from both
     orig_step = env._step if env._step is not None else 0
     recon_step = reconstructed_env._step if reconstructed_env._step is not None else 0
-    orig_state = export_world_state(env._world, step_count=orig_step)
-    recon_state = export_world_state(reconstructed_env._world, step_count=recon_step)
+    orig_state = export_world_state(
+        env._world, step_count=orig_step, view=tuple(env._view)
+    )
+    recon_state = export_world_state(
+        reconstructed_env._world,
+        step_count=recon_step,
+        view=tuple(reconstructed_env._view),
+    )
 
     # Compare exported states as dicts, ignoring serialized_random_state
     orig_dict = orig_state.model_dump()
@@ -110,7 +116,9 @@ def test_state_serialization():
 
     # Export to dict
     step_count = env._step if env._step is not None else 0
-    state_dict = export_world_state_to_dict(env._world, step_count=step_count)
+    state_dict = export_world_state_to_dict(
+        env._world, step_count=step_count, view=tuple(env._view)
+    )
 
     # Verify required keys are present
     assert "step_count" in state_dict
@@ -135,7 +143,7 @@ def test_random_state_restoration():
 
     # Export state
     step_count = env._step if env._step is not None else 0
-    state = export_world_state(env._world, step_count=step_count)
+    state = export_world_state(env._world, step_count=step_count, view=tuple(env._view))
 
     # Reconstruct world
     from crafter.state_reconstruction import reconstruct_world_from_state
@@ -177,7 +185,7 @@ def test_step_count_affects_daylight():
         daylight = 1 - np.abs(np.cos(np.pi * progress)) ** 3
 
         # Export and reconstruct
-        state = export_world_state(env._world, step_count=step)
+        state = export_world_state(env._world, step_count=step, view=tuple(env._view))
         reconstructed_env = reconstruct_env_from_state(state)
 
         # Verify step count is preserved

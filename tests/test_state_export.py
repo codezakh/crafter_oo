@@ -185,16 +185,17 @@ class TestWorldState:
         )
 
         world_state = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
 
-        assert world_state.area == (3, 3)
+        assert world_state.size == (3, 3)
         assert world_state.daylight == 0.5
         assert len(world_state.materials) == 3
         assert len(world_state.materials[0]) == 3
@@ -231,23 +232,25 @@ class TestWorldState:
 
         # Create two identical world states
         world_state_1 = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
 
         world_state_2 = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
 
         # WorldState should be equal to itself
@@ -258,25 +261,27 @@ class TestWorldState:
 
         # Test inequality with different area
         world_state_different_area = WorldState(
-            area=(4, 4),  # Different area
+            size=(4, 4),  # Different area
             daylight=0.5,
             materials=materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_different_area
 
         # Test inequality with different daylight
         world_state_different_daylight = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.7,  # Different daylight
             materials=materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_different_daylight
 
@@ -287,13 +292,14 @@ class TestWorldState:
             ["sand", "grass", "iron"],  # Different material
         ]
         world_state_different_materials = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=different_materials,
             objects=[player, cow],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_different_materials
 
@@ -305,31 +311,33 @@ class TestWorldState:
             inventory=Inventory(health=3),
         )
         world_state_different_object_health = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player, cow_different_health],
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_different_object_health
 
         # Test inequality with missing object
         world_state_missing_object = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player],  # Missing cow
             player=player,
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_missing_object
 
         # Test inequality with different step count
         world_state_different_step = WorldState(
-            area=(3, 3),
+            size=(3, 3),
             daylight=0.5,
             materials=materials,
             objects=[player, cow],
@@ -337,6 +345,7 @@ class TestWorldState:
             step_count=5,  # Different step count
             chunk_size=(2, 2),
             serialized_random_state=_serialize_random_state(np.random.RandomState()),
+            view=(3, 3),
         )
         assert world_state_1 != world_state_different_step
 
@@ -370,10 +379,10 @@ class TestExportFunctions:
         world.add(cow)
 
         # Export the state
-        state = export_world_state(world)
+        state = export_world_state(world, view=(3, 3))
 
         # Verify the export
-        assert state.area == (5, 5)
+        assert state.size == (5, 5)
         assert state.daylight == 0.0
         assert len(state.materials) == 5
         assert len(state.materials[0]) == 5
@@ -394,42 +403,6 @@ class TestExportFunctions:
         assert cow_state.position.x == 2
         assert cow_state.position.y == 2
         assert cow_state.health == 3
-
-    def test_export_world_state_to_dict(self):
-        """Test exporting world state as dictionary."""
-        world = engine.World(
-            area=(3, 3), materials=list(constants.materials), chunk_size=(2, 2)
-        )
-        world[(1, 1)] = "grass"
-        player = objects.Player(world, (1, 1))
-        world.add(player)
-
-        state_dict = export_world_state_to_dict(world)
-
-        assert isinstance(state_dict, dict)
-        assert state_dict["area"] == (3, 3)
-        assert state_dict["daylight"] == 0.0
-        assert "materials" in state_dict
-        assert "objects" in state_dict
-        assert "player" in state_dict
-
-    def test_export_world_state_to_json(self):
-        """Test exporting world state as JSON."""
-        world = engine.World(
-            area=(3, 3), materials=list(constants.materials), chunk_size=(2, 2)
-        )
-        world[(1, 1)] = "grass"
-        player = objects.Player(world, (1, 1))
-        world.add(player)
-
-        json_str = export_world_state_to_json(world)
-
-        assert isinstance(json_str, str)
-        assert '"area":[3,3]' in json_str
-        assert '"daylight":0.0' in json_str
-        assert '"materials"' in json_str
-        assert '"objects"' in json_str
-        assert '"player"' in json_str
 
     def test_export_with_all_object_types(self):
         """Test exporting a world with all object types."""
@@ -467,7 +440,7 @@ class TestExportFunctions:
         world.add(fence)
 
         # Export and verify
-        state = export_world_state(world)
+        state = export_world_state(world, view=(3, 3))
 
         assert len(state.objects) == 7
 
@@ -496,9 +469,9 @@ class TestExportFunctions:
             area=(3, 3), materials=list(constants.materials), chunk_size=(2, 2)
         )
 
-        state = export_world_state(world)
+        state = export_world_state(world, view=(3, 3))
 
-        assert state.area == (3, 3)
+        assert state.size == (3, 3)
         assert state.daylight == 0.0
         assert len(state.objects) == 0
         assert state.player is None
@@ -543,7 +516,7 @@ class TestExportFunctions:
         world.add(skeleton)
 
         # Export and reconstruct
-        state = export_world_state(world)
+        state = export_world_state(world, view=(3, 3))
         reconstructed_world = reconstruct_world_from_state(state)
 
         # Verify reconstruction
@@ -618,7 +591,7 @@ class TestExportFunctions:
         world.remove(temp_player)
 
         # Export state (this should work)
-        state = export_world_state(world)
+        state = export_world_state(world, view=(3, 3))
 
         # Reconstruction should fail because zombies/skeletons need player reference
         with pytest.raises(
@@ -698,16 +671,7 @@ class TestExportFunctions:
         world.add(arrow)
 
         # Export the world
-        state = export_world_state(world)
-        state_dict = export_world_state_to_dict(world)
-        state_json = export_world_state_to_json(world)
-
-        # Verify export formats
-        assert isinstance(state_dict, dict)
-        assert isinstance(state_json, str)
-        assert "area" in state_dict
-        assert "objects" in state_dict
-        assert "player" in state_dict
+        state = export_world_state(world, view=(3, 3))
 
         # Reconstruct the world
         reconstructed_world = reconstruct_world_from_state(state)

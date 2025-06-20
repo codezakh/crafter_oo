@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 import pickle
 import base64
 
-from . import constants
 from . import objects
 from . import engine
 
@@ -129,8 +128,9 @@ class FenceState(BaseObjectState):
 class WorldState(BaseModel):
     """Represents the complete game world state."""
 
-    area: Tuple[int, int]
+    size: Tuple[int, int]
     chunk_size: Tuple[int, int]
+    view: Tuple[int, int]  # Controls the range around which objects will be updated
     daylight: float
     materials: List[List[Optional[str]]]  # 2D grid of materials
     objects: List[
@@ -163,7 +163,7 @@ class WorldState(BaseModel):
 
         # Compare all fields except serialized_random_state
         return (
-            self.area == other.area
+            self.size == other.size
             and self.chunk_size == other.chunk_size
             and self.daylight == other.daylight
             and self.materials == other.materials
@@ -246,11 +246,14 @@ def _serialize_random_state(random_state: np.random.RandomState) -> str:
     return base64.b64encode(state_bytes).decode("ascii")
 
 
-def export_world_state(world: engine.World, step_count: int = 0) -> WorldState:
+def export_world_state(
+    world: engine.World, view: Tuple[int, int], step_count: int = 0
+) -> WorldState:
     """Export the complete world state from a live game.
 
     Args:
         world: The game world to export
+        view: The range around which objects will be updated
         step_count: Current step count in the episode (default: 0)
 
     Returns:
@@ -283,7 +286,7 @@ def export_world_state(world: engine.World, step_count: int = 0) -> WorldState:
     serialized_random_state = _serialize_random_state(world.random)
 
     return WorldState(
-        area=world.area,
+        size=world.area,
         daylight=world.daylight,
         materials=materials,
         objects=object_states,
@@ -291,11 +294,12 @@ def export_world_state(world: engine.World, step_count: int = 0) -> WorldState:
         step_count=step_count,
         serialized_random_state=serialized_random_state,
         chunk_size=world._chunk_size,
+        view=view,
     )
 
 
 def export_world_state_to_dict(
-    world: engine.World, step_count: int = 0
+    world: engine.World, view: Tuple[int, int], step_count: int = 0
 ) -> Dict[str, Any]:
     """Export world state as a dictionary for JSON serialization.
 
@@ -306,12 +310,12 @@ def export_world_state_to_dict(
     Returns:
         Dictionary representation of the world state
     """
-    state = export_world_state(world, step_count)
+    state = export_world_state(world, view=view, step_count=step_count)
     return state.model_dump()
 
 
 def export_world_state_to_json(
-    world: engine.World, step_count: int = 0, **kwargs
+    world: engine.World, view: Tuple[int, int], step_count: int = 0, **kwargs
 ) -> str:
     """Export world state as a JSON string.
 
@@ -323,5 +327,5 @@ def export_world_state_to_json(
     Returns:
         JSON string representation of the world state
     """
-    state = export_world_state(world, step_count)
+    state = export_world_state(world, view=view, step_count=step_count)
     return state.model_dump_json(**kwargs)
