@@ -9,10 +9,9 @@ without the FunctionalEnv class wrapper.
 import numpy as np
 from crafter.functional_env import (
     initial_state,
-    transition,
+    transition_impure,
     observation,
     reward_function,
-    render,
     EnvConfig,
 )
 
@@ -34,7 +33,7 @@ def main():
     # Create initial state
     print("Creating initial state...")
     state = initial_state(area=(32, 32), episode=0, seed=42)
-    print(f"World area: {state.area}")
+    print(f"World area: {state.size}")
     print(f"Number of objects: {len(state.objects)}")
     print(f"Player position: {state.player.position if state.player else 'None'}")
 
@@ -45,16 +44,15 @@ def main():
         action = np.random.randint(0, 17)  # 17 possible actions
 
         # Apply transition
-        next_state, obs, reward, done, info = transition(state, action, config)
+        next_state, obs, reward, done, info = transition_impure(state, action, config)
 
         # Compute reward separately (demonstrating function separation)
         computed_reward = reward_function(next_state, config)
 
         # Generate observation separately (demonstrating function separation)
-        computed_obs = observation(next_state, config.view)
+        computed_obs = observation(next_state, render_size=(64, 64))
 
-        # Render separately (demonstrating function separation)
-        rendered_img = render(next_state, config)
+        rendered_img = computed_obs
 
         print(f"Step {step}: Action {action}, Reward: {reward:.3f}, Done: {done}")
         print(f"  Player health: {info['inventory']['health']}")

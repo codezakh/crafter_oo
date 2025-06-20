@@ -130,7 +130,7 @@ def transition_impure(
     next_state = transition(state, action)
 
     # Generate observation
-    obs = observation(next_state, config.view, config.size)
+    obs = observation(next_state, render_size=config.size)
 
     # Compute reward
     reward = reward_function(next_state, config) if config.reward else 0.0
@@ -157,9 +157,7 @@ def transition_impure(
     return next_state, obs, reward, done, info
 
 
-def observation(
-    state: WorldState, view: Tuple[int, int], render_size: Tuple[int, int]
-) -> np.ndarray:
+def observation(state: WorldState, render_size: Tuple[int, int]) -> np.ndarray:
     """Generate an observation from the current state.
 
     Args:
@@ -181,7 +179,9 @@ def observation(
     if player is None:
         raise ValueError("No player found in world state")
 
-    return _render(world, player, view, render_size)
+    return _render(
+        world=world, player=player, view_dims=state.view, render_size=render_size
+    )
 
 
 def reward_function(state: WorldState, config: EnvConfig) -> float:
@@ -232,29 +232,29 @@ def reward_function(state: WorldState, config: EnvConfig) -> float:
     return unlocked_achievements * 0.1
 
 
-def render(state: WorldState, config: EnvConfig) -> np.ndarray:
-    """Render the current state as an image.
+# def render(state: WorldState, config: EnvConfig) -> np.ndarray:
+#     """Render the current state as an image.
 
-    Args:
-        state: World state to render
-        config: Environment configuration
+#     Args:
+#         state: World state to render
+#         config: Environment configuration
 
-    Returns:
-        Rendered image as numpy array
-    """
-    world = reconstruct_world_from_state(state)
+#     Returns:
+#         Rendered image as numpy array
+#     """
+#     world = reconstruct_world_from_state(state)
 
-    # Find the player
-    player = None
-    for obj in world.objects:
-        if isinstance(obj, objects.Player):
-            player = obj
-            break
+#     # Find the player
+#     player = None
+#     for obj in world.objects:
+#         if isinstance(obj, objects.Player):
+#             player = obj
+#             break
 
-    if player is None:
-        raise ValueError("No player found in world state")
+#     if player is None:
+#         raise ValueError("No player found in world state")
 
-    return _render(world, player, config.view, config.size)
+#     return _render(world, player, config.view, config.size)
 
 
 def _render(
@@ -502,4 +502,4 @@ class FunctionalEnv:
         Returns:
             Rendered image as numpy array
         """
-        return render(state, self._config)
+        return observation(state, render_size=self._config.size)

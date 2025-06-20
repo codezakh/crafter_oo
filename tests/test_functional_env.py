@@ -13,7 +13,6 @@ from crafter.functional_env import (
     FunctionalEnv,
     initial_state,
     transition_impure,
-    render,
     # initial_state_conv,
     # transition_conv,
     # render_conv,
