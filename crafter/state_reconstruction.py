@@ -127,8 +127,7 @@ def reconstruct_env_from_state(
     env_instance._world = world
 
     # Set step count if available
-    if hasattr(state, "step_count"):
-        env_instance._step = state.step_count
+    env_instance._step = state.step_count
 
     # Find and set the player reference
     for obj in world.objects:
