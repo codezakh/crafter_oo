@@ -47,18 +47,10 @@ def test_functional_transition_matches_real_env():
             env._world, view=tuple(env._view), step_count=env._step
         )
 
-        print(
-            f"Env({env._step}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
-        )
-
         action = 0  # execute a no-op
         env.step(action)
 
         # env._step should be n+1
-
-        print(
-            f"Env({env._step}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
-        )
 
         # Export the expected state after the action
         assert env._step is not None
@@ -69,9 +61,6 @@ def test_functional_transition_matches_real_env():
         # Use functional environment's transition function
         projected_state = transition(before_state, action)
         # the .step attrribute of the projected state should be n+1
-        print(
-            f"Func({projected_state.step_count}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
-        )
 
         # The test does not make sense unless the steps match, so check
         # that first

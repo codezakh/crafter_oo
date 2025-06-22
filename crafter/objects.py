@@ -177,6 +177,9 @@ class Object:
         """
         return self.all_dirs[self.random.randint(0, 4)]
 
+    def __repr__(self):
+        return f"{self.__class__.__name__}(entity_id={self.entity_id}, pos={self.pos})"
+
 
 class Player(Object):
     """Player character controlled by the user or AI.

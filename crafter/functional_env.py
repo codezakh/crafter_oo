@@ -14,6 +14,7 @@ from . import objects
 from . import worldgen
 from .state_export import WorldState, export_world_state
 from .state_reconstruction import reconstruct_world_from_state
+from loguru import logger
 
 
 class EnvConfig(NamedTuple):
@@ -396,11 +397,14 @@ def balance_object(
         empty = world[tuple(pos)][1] is None
         away = player.distance(pos) >= span_dist
         if empty and away:
-            world.add(ctor(pos))
+            added_entity = ctor(pos)
+            logger.debug(f"Adding {added_entity} to chunk {chunk}")
+            world.add(added_entity)
     elif len(creatures) > int(target_max) and random.uniform() < despawn_prob:
         obj = creatures[random.randint(0, len(creatures))]
         away = player.distance(obj.pos) >= despan_dist
         if away:
+            logger.debug(f"Removing {obj} from chunk {chunk}")
             world.remove(obj)
 
 

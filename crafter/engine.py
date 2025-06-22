@@ -6,6 +6,7 @@ from typing import Dict, List, Optional, Set, Tuple, Union, Any, Protocol
 import imageio.v3 as imageio
 import numpy as np
 from PIL import Image, ImageEnhance
+from loguru import logger
 
 
 class GameObject(Protocol):
