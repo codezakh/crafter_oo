@@ -5,7 +5,7 @@ This module provides a functional version of the Crafter environment that
 explicitly passes around state and defines pure transition functions.
 """
 
-from typing import Dict, Any, Optional, Tuple, Union, Sequence, NamedTuple
+from typing import Dict, Any, Optional, Tuple, Union, Sequence, NamedTuple, Callable
 import numpy as np
 
 from . import constants
@@ -116,7 +116,8 @@ def transition(state: WorldState, action: int) -> WorldState:
 
     # Balance chunks every 10 steps
     if state.step_count % 10 == 0:
-        _balance_chunks(world, player)
+        for chunk, objs in world.chunks.items():
+            balance_chunk(chunk, objs, player, world, daylight)
 
     return export_world_state(world, step_count=state.step_count, view=state.view)
 
@@ -313,90 +314,89 @@ def _create_semantic_view(world: engine.World) -> np.ndarray:
     return sem_view()
 
 
-def _balance_chunks(world: engine.World, player: objects.Player) -> None:
-    """Balance chunks by spawning/despawning objects."""
-    light = world.daylight
+def balance_chunk(
+    chunk: Tuple[int, int, int, int],
+    objs: set[engine.GameObject],
+    player: objects.Player,
+    world: engine.World,
+    daylight: float,
+) -> None:
+    balance_object(
+        world=world,
+        player=player,
+        chunk=chunk,
+        objs=objs,
+        cls=objects.Zombie,
+        material="grass",
+        span_dist=6,
+        despan_dist=0,
+        spawn_prob=0.3,
+        despawn_prob=0.4,
+        ctor=lambda pos: objects.Zombie(world, pos, player),
+        target_fn=lambda num, space: (
+            0 if space < 50 else 3.5 - 3 * daylight,
+            3.5 - 3 * daylight,
+        ),
+    )
+    balance_object(
+        world=world,
+        player=player,
+        chunk=chunk,
+        objs=objs,
+        cls=objects.Skeleton,
+        material="path",
+        span_dist=7,
+        despan_dist=7,
+        spawn_prob=0.1,
+        despawn_prob=0.1,
+        ctor=lambda pos: objects.Skeleton(world, pos, player),
+        target_fn=lambda num, space: (0 if space < 6 else 1, 2),
+    )
+    balance_object(
+        world=world,
+        player=player,
+        chunk=chunk,
+        objs=objs,
+        cls=objects.Cow,
+        material="grass",
+        span_dist=5,
+        despan_dist=5,
+        spawn_prob=0.01,
+        despawn_prob=0.1,
+        ctor=lambda pos: objects.Cow(world, pos),
+        target_fn=lambda num, space: (0 if space < 30 else 1, 1.5 + daylight),
+    )
 
-    for chunk, objs in world.chunks.items():
-        _balance_object(
-            world,
-            chunk,
-            objs,
-            player,
-            objects.Zombie,
-            "grass",
-            6,
-            0,
-            0.3,
-            0.4,
-            lambda pos: objects.Zombie(world, pos, player),
-            lambda num, space: (
-                0 if space < 50 else 3.5 - 3 * light,
-                3.5 - 3 * light,
-            ),
-        )
-        _balance_object(
-            world,
-            chunk,
-            objs,
-            player,
-            objects.Skeleton,
-            "path",
-            7,
-            7,
-            0.1,
-            0.1,
-            lambda pos: objects.Skeleton(world, pos, player),
-            lambda num, space: (0 if space < 6 else 1, 2),
-        )
-        _balance_object(
-            world,
-            chunk,
-            objs,
-            player,
-            objects.Cow,
-            "grass",
-            5,
-            5,
-            0.01,
-            0.1,
-            lambda pos: objects.Cow(world, pos),
-            lambda num, space: (0 if space < 30 else 1, 1.5 + light),
-        )
 
-
-def _balance_object(
-    world,
-    chunk,
-    objs,
-    player,
-    cls,
-    material,
-    span_dist,
-    despan_dist,
-    spawn_prob,
-    despawn_prob,
-    ctor,
-    target_fn,
-):
-    """Balance a specific object type in a chunk."""
+def balance_object(
+    world: engine.World,
+    player: objects.Player,
+    chunk: Tuple[int, int, int, int],
+    objs: set[engine.GameObject],
+    cls: type[engine.GameObject],
+    material: str,
+    span_dist: float,
+    despan_dist: float,
+    spawn_prob: float,
+    despawn_prob: float,
+    ctor: Callable[[np.ndarray], engine.GameObject],
+    target_fn: Callable[[int, int], Tuple[float, float]],
+) -> None:
     xmin, xmax, ymin, ymax = chunk
     random = world.random
     creatures = [obj for obj in objs if isinstance(obj, cls)]
     mask = world.mask(*chunk, material)
     target_min, target_max = target_fn(len(creatures), mask.sum())
-
     if len(creatures) < int(target_min) and random.uniform() < spawn_prob:
         xs = np.tile(np.arange(xmin, xmax)[:, None], [1, ymax - ymin])
         ys = np.tile(np.arange(ymin, ymax)[None, :], [xmax - xmin, 1])
         xs, ys = xs[mask], ys[mask]
-        if len(xs) > 0:
-            i = random.randint(0, len(xs))
-            pos = np.array((xs[i], ys[i]))
-            empty = world[pos][1] is None
-            away = player.distance(pos) >= span_dist
-            if empty and away:
-                world.add(ctor(pos))
+        i = random.randint(0, len(xs))
+        pos = np.array((xs[i], ys[i]))
+        empty = world[tuple(pos)][1] is None
+        away = player.distance(pos) >= span_dist
+        if empty and away:
+            world.add(ctor(pos))
     elif len(creatures) > int(target_max) and random.uniform() < despawn_prob:
         obj = creatures[random.randint(0, len(creatures))]
         away = player.distance(obj.pos) >= despan_dist
