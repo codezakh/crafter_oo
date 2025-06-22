@@ -87,6 +87,10 @@ class PlayerState(BaseObjectState):
     sleeping: bool
     achievements: Achievements
     inventory: Inventory
+    thirst: int
+    hunger: int
+    fatigue: int
+    recover: int
     name: Literal["player"] = "player"
 
 
@@ -225,6 +229,10 @@ def _export_object_state(obj: engine.GameObject) -> Union[
             action=game_obj.action,
             sleeping=game_obj.sleeping,
             achievements=_achievements_from_dict(game_obj.achievements),
+            thirst=game_obj._thirst,
+            hunger=game_obj._hunger,
+            fatigue=game_obj._fatigue,
+            recover=game_obj._recover,
         )
     elif isinstance(game_obj, objects.Cow):
         return CowState(**base_state)

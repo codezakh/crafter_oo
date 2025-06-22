@@ -102,6 +102,10 @@ class TestObjectStates:
             action="move_down",
             sleeping=False,
             achievements=Achievements(collect_wood=2),
+            thirst=0,
+            hunger=0,
+            fatigue=0,
+            recover=0,
         )
         assert player.entity_id == 1
         assert player.position.x == 10
@@ -170,6 +174,10 @@ class TestWorldState:
             action="noop",
             sleeping=False,
             achievements=Achievements(),
+            thirst=0,
+            hunger=0,
+            fatigue=0,
+            recover=0,
         )
 
         cow = CowState(
@@ -215,6 +223,10 @@ class TestWorldState:
             action="noop",
             sleeping=False,
             achievements=Achievements(),
+            thirst=0,
+            hunger=0,
+            fatigue=0,
+            recover=0,
         )
 
         cow = CowState(

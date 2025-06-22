@@ -244,13 +244,16 @@ def _restore_player_state(player: objects.Player, player_state) -> None:
     """
     # Restore inventory
     for item, amount in player_state.inventory.model_dump().items():
-        if amount > 0:
-            player.inventory[item] = amount
+        player.inventory[item] = amount
 
     # Restore basic properties
     player.health = player_state.health
     player.action = player_state.action
     player.sleeping = player_state.sleeping
+    player._thirst = player_state.thirst
+    player._hunger = player_state.hunger
+    player._recover = player_state.recover
+    player._fatigue = player_state.fatigue
 
     # Restore facing direction
     player.facing = (player_state.facing.x, player_state.facing.y)

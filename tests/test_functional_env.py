@@ -15,16 +15,12 @@ from crafter.functional_env import (
     transition_impure,
 )
 from crafter import Env
-from crafter.state_export import export_world_state
+from crafter.state_export import export_world_state, WorldState
 from crafter.functional_env import transition
 
 
 def test_functional_transition_matches_real_env():
     """Test that the functional environment's transition matches the real environment."""
-
-    # Create regular environment with fixed seed
-    env = Env(area=(9, 9), length=1000, seed=42)
-    env.reset()
 
     # Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
     def dump_and_sort(state):
@@ -36,17 +32,33 @@ def test_functional_transition_matches_real_env():
             d["player"] = dict(sorted(d["player"].items()))
         return d
 
+    # Create regular environment with fixed seed
+    env = Env(area=(9, 9), length=1000, seed=42)
+    env.reset()
+
+    assert env._player is not None
+    assert env._step is not None
+
+    history: list[WorldState] = []
+
     for _ in range(1000):
+        # env._step should be n
+        before_state = export_world_state(
+            env._world, view=tuple(env._view), step_count=env._step
+        )
 
-        # Export initial state
-        step_count = env._step if env._step is not None else 0
-
-        state = export_world_state(
-            env._world, view=tuple(env._view), step_count=step_count
+        print(
+            f"Env({env._step}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
         )
 
         action = 0  # execute a no-op
         env.step(action)
+
+        # env._step should be n+1
+
+        print(
+            f"Env({env._step}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
+        )
 
         # Export the expected state after the action
         assert env._step is not None
@@ -55,13 +67,24 @@ def test_functional_transition_matches_real_env():
         )
 
         # Use functional environment's transition function
-        projected_state = transition(state, action)
+        projected_state = transition(before_state, action)
+        # the .step attrribute of the projected state should be n+1
+        print(
+            f"Func({projected_state.step_count}) | Thirst: {env._player._thirst}, Drink: {env._player.inventory['drink']}"
+        )
+
+        # The test does not make sense unless the steps match, so check
+        # that first
+        assert projected_state.step_count == expected_state.step_count
 
         actual_dict = dump_and_sort(projected_state)
         expected_dict = dump_and_sort(expected_state)
 
         # Compare the two dicts with detailed debugging
         assert actual_dict == expected_dict
+
+        # If they match, we can add the projected state to the history
+        history.append(projected_state)
 
 
 def benchmark_functional_vs_original():

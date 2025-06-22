@@ -85,6 +85,11 @@ def transition(state: WorldState, action: int) -> WorldState:
     # Reconstruct world from state
     world = reconstruct_world_from_state(state)
 
+    # Update time
+    progress = (state.step_count / 300) % 1 + 0.3
+    daylight = 1 - np.abs(np.cos(np.pi * progress)) ** 3
+    world.daylight = daylight
+
     # Find the player
     player = None
     for obj in world.objects:
@@ -95,17 +100,18 @@ def transition(state: WorldState, action: int) -> WorldState:
     if player is None:
         raise ValueError("No player found in world state")
 
-    # Update time
-    progress = (state.step_count / 300) % 1 + 0.3
-    daylight = 1 - np.abs(np.cos(np.pi * progress)) ** 3
-    world.daylight = daylight
-
     # Apply action
     player.action = constants.actions[action]
 
+    # Update the player
+    player.update()
+
     # Update objects near player
     for obj in world.objects:
-        if hasattr(obj, "update") and player.distance(obj) < 2 * max(state.view):
+        if isinstance(obj, objects.Player):
+            # Don't double update the player
+            continue
+        if player.distance(obj) < 2 * max(state.view):
             obj.update()
 
     # Balance chunks every 10 steps
