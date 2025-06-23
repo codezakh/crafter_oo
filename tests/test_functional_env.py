@@ -28,6 +28,11 @@ def test_functional_transition_matches_real_env():
         if d.get("player") and isinstance(d["player"], dict):
             # Ensure player dict is sorted for consistency (optional, not strictly needed)
             d["player"] = dict(sorted(d["player"].items()))
+        # Make sure the chunks are sorted by chunk_key
+        d["chunks"] = sorted(d["chunks"], key=lambda c: c["chunk_key"])
+        # Make sure the objects in each chunk are sorted by entity_id
+        for chunk in d["chunks"]:
+            chunk["objects"] = sorted(chunk["objects"])
         return d
 
     # Create regular environment with fixed seed

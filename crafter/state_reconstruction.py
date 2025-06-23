@@ -95,8 +95,10 @@ def reconstruct_world_from_state(
     world_chunks: dict[tuple[int, int, int, int], set[engine.GameObject]] = defaultdict(
         set
     )
-    for chunk_key, entity_ids in state.chunks.items():
-        world_chunks[chunk_key] = {obj_map[entity_id] for entity_id in entity_ids}
+    for chunk_state in state.chunks:
+        world_chunks[chunk_state.chunk_key] = {
+            obj_map[entity_id] for entity_id in chunk_state.objects
+        }
 
     world._chunks = world_chunks
 

@@ -136,6 +136,13 @@ class FenceState(BaseObjectState):
     name: Literal["fence"] = "fence"
 
 
+class ChunkState(BaseModel):
+    """Represents a chunk's state."""
+
+    chunk_key: Tuple[int, int, int, int]
+    objects: List[int]
+
+
 class WorldState(BaseModel):
     """Represents the complete game world state."""
 
@@ -158,7 +165,7 @@ class WorldState(BaseModel):
         ]
     ]
     entity_id_counter_state: int
-    chunks: dict[tuple[int, int, int, int], set[int]]
+    chunks: List[ChunkState]
     player: Optional[PlayerState] = None
     materials: List[List[Optional[str]]] = Field(repr=False)  # 2D grid of materials
     step_count: int = Field(default=0, description="Current step count in the episode")
@@ -310,9 +317,11 @@ def export_world_state(
     # Export random state
     serialized_random_state = _serialize_random_state(world.random)
 
-    chunks: dict[tuple[int, int, int, int], set[int]] = {}
+    chunks: List[ChunkState] = []
     for chunk_key, objs in world.chunks.items():
-        chunks[chunk_key] = {obj.entity_id for obj in objs}
+        chunks.append(
+            ChunkState(chunk_key=chunk_key, objects=[obj.entity_id for obj in objs])
+        )
 
     return WorldState(
         size=world.area,
