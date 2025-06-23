@@ -385,7 +385,13 @@ def balance_object(
 ) -> None:
     xmin, xmax, ymin, ymax = chunk
     random = world.random
-    creatures = [obj for obj in objs if isinstance(obj, cls)]
+    # Because we're handed a set, we need to sort the creatures by entity_id
+    # to ensure that balancing ops further down that select an index and then
+    # remove the object at that index will match the behavior of the original
+    # env — this is not guaranteed since sets are unordered.
+    creatures = sorted(
+        [obj for obj in objs if isinstance(obj, cls)], key=lambda obj: obj.entity_id
+    )
     mask = world.mask(*chunk, material)
     target_min, target_max = target_fn(len(creatures), mask.sum())
     if len(creatures) < int(target_min) and random.uniform() < spawn_prob:
@@ -406,7 +412,7 @@ def balance_object(
         away = player.distance(obj.pos) >= despan_dist
         if away:
             logger.debug(
-                f"Removing {obj} at creature_index={obj_index} from chunk {chunk}"
+                f"Removing {obj} at creature_index={obj_index} from chunk {chunk}, creatures={creatures}"
             )
             world.remove(obj)
 

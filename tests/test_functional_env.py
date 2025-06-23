@@ -33,7 +33,7 @@ def test_functional_transition_matches_real_env():
         return d
 
     # Create regular environment with fixed seed
-    env = Env(area=(9, 9), length=1000, seed=42)
+    env = Env(area=(32, 32), length=1000, seed=42)
     env.reset()
 
     assert env._player is not None

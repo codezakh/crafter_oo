@@ -157,6 +157,7 @@ class WorldState(BaseModel):
             Field(discriminator="name"),
         ]
     ]
+    entity_id_counter_state: int
     player: Optional[PlayerState] = None
     step_count: int = Field(default=0, description="Current step count in the episode")
     serialized_random_state: str = Field(
@@ -184,6 +185,7 @@ class WorldState(BaseModel):
             == sorted(other.objects, key=lambda x: x.entity_id)
             and self.step_count == other.step_count
             and self.player == other.player
+            and self.entity_id_counter_state == other.entity_id_counter_state
         )
 
 
@@ -312,6 +314,7 @@ def export_world_state(
         serialized_random_state=serialized_random_state,
         chunk_size=world._chunk_size,
         view=view,
+        entity_id_counter_state=world.entity_id_counter.get_state(),
     )
 
 

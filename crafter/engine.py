@@ -1,7 +1,9 @@
 import collections
+import itertools
 import functools
 import pathlib
 from typing import Dict, List, Optional, Set, Tuple, Union, Any, Protocol
+from typing_extensions import Self
 
 import imageio.v3 as imageio
 import numpy as np
@@ -17,6 +19,7 @@ class GameObject(Protocol):
 
     pos: np.ndarray  # Current position in the world
     removed: bool  # Whether the object has been removed from the world
+    entity_id: int  # Unique identifier for the object
 
     def update(self) -> None:
         """Update the object's state."""
@@ -45,6 +48,29 @@ class staticproperty:
 
     def __get__(self, instance, owner=None):
         return self.function()
+
+
+class EntityIdCounter:
+    def __init__(self):
+        self.current = 0
+        self.step = 1
+
+    def __iter__(self) -> Self:
+        return self
+
+    def __next__(self) -> int:
+        value = self.current
+        self.current += self.step
+        return value
+
+    def get_state(self):
+        return self.current
+
+    def set_state(self, state: int) -> None:
+        self.current = state
+
+    def reset(self) -> None:
+        self.set_state(0)
 
 
 class World:
@@ -82,6 +108,7 @@ class World:
         self._mat_ids: Dict[Optional[str], int] = {
             x: i for i, x in enumerate([None] + materials)
         }
+        self.entity_id_counter = EntityIdCounter()
         self.reset()
 
     def reset(self, seed: Optional[int] = None) -> None:
@@ -98,6 +125,7 @@ class World:
         self._objects: List[Optional[GameObject]] = [None]
         self._mat_map: np.ndarray = np.zeros(self.area, np.uint8)
         self._obj_map: np.ndarray = np.zeros(self.area, np.uint32)
+        self.entity_id_counter.reset()
 
     def set_random_state(self, state: Dict[str, Any]) -> None:
         """Set the random state from a saved state.

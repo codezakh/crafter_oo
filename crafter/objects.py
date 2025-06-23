@@ -39,29 +39,30 @@ class Object:
         self.random = world.random
         self.inventory = {"health": 0}
         self.removed = False
+        self.entity_id = next(self.world.entity_id_counter)
 
-    @property
-    def entity_id(self):
-        """Get the unique entity ID for this object.
+    # @property
+    # def entity_id(self):
+    #     """Get the unique entity ID for this object.
 
-        The entity ID is the index of this object in the world's _objects list.
-        This ID is guaranteed to be unique and persistent throughout the object's lifetime.
-        Returns 0 if the object has been removed or is not yet added to the world.
+    #     The entity ID is the index of this object in the world's _objects list.
+    #     This ID is guaranteed to be unique and persistent throughout the object's lifetime.
+    #     Returns 0 if the object has been removed or is not yet added to the world.
 
-        Returns:
-            int: Unique entity ID, or 0 if object is not in world
-        """
-        if self.removed:
-            return 0
-        try:
-            # Get the index from the object map at the object's position
-            index = self.world._obj_map[tuple(self.pos)]
-            # Verify this index actually points to this object
-            if index > 0 and self.world._objects[index] is self:
-                return index
-            return 0
-        except (IndexError, KeyError):
-            return 0
+    #     Returns:
+    #         int: Unique entity ID, or 0 if object is not in world
+    #     """
+    #     if self.removed:
+    #         return 0
+    #     try:
+    #         # Get the index from the object map at the object's position
+    #         index = self.world._obj_map[tuple(self.pos)]
+    #         # Verify this index actually points to this object
+    #         if index > 0 and self.world._objects[index] is self:
+    #             return index
+    #         return 0
+    #     except (IndexError, KeyError):
+    #         return 0
 
     @property
     def texture(self):
@@ -182,7 +183,8 @@ class Object:
         return self.all_dirs[self.random.randint(0, 4)]
 
     def __repr__(self):
-        return f"{self.__class__.__name__}(entity_id={self.entity_id}, pos={self.pos})"
+        pos = tuple(int(x) for x in self.pos)
+        return f"{self.__class__.__name__}(entity_id={self.entity_id}, pos={pos})"
 
 
 class Player(Object):

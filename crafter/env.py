@@ -210,9 +210,12 @@ class Env(BaseClass):
     ):
         xmin, xmax, ymin, ymax = chunk
         random = self._world.random
-        creatures = [obj for obj in objs if isinstance(obj, cls)]
+        creatures = sorted(
+            [obj for obj in objs if isinstance(obj, cls)], key=lambda obj: obj.entity_id
+        )
         mask = self._world.mask(*chunk, material)
         target_min, target_max = target_fn(len(creatures), mask.sum())
+
         if len(creatures) < int(target_min) and random.uniform() < spawn_prob:
             xs = np.tile(np.arange(xmin, xmax)[:, None], [1, ymax - ymin])
             ys = np.tile(np.arange(ymin, ymax)[None, :], [xmax - xmin, 1])
@@ -231,6 +234,6 @@ class Env(BaseClass):
             away = self._player.distance(obj.pos) >= despan_dist
             if away:
                 logger.debug(
-                    f"Removing {obj} at creature_index={obj_index} from chunk {chunk}"
+                    f"Removing {obj} at creature_index={obj_index} from chunk {chunk}, creatures={creatures}"
                 )
                 self._world.remove(obj)

@@ -6,6 +6,7 @@ from an exported state, including handling object relationships.
 """
 
 from typing import Dict, Optional, Any, TYPE_CHECKING
+import itertools
 
 from . import engine, objects, constants
 from .state_export import (
@@ -64,7 +65,6 @@ def reconstruct_world_from_state(
 
     # First pass: create player first (if exists)
     player_obj = None
-    object_map: Dict[int, engine.GameObject] = {}  # entity_id -> object mapping
 
     # Find and create player first
     for obj_state in state.objects:
@@ -72,7 +72,6 @@ def reconstruct_world_from_state(
             player_obj = _create_player_from_state(world, obj_state)
             if player_obj is not None:
                 world.add(player_obj)
-                object_map[obj_state.entity_id] = player_obj
             break
 
     # Second pass: create all other objects with proper relationships
@@ -83,7 +82,9 @@ def reconstruct_world_from_state(
         obj = _create_object_from_state(world, obj_state, player_obj)
         if obj is not None:
             world.add(obj)
-            object_map[obj_state.entity_id] = obj
+
+    # Set entity_id_counter
+    world.entity_id_counter.set_state(state.entity_id_counter_state)
 
     return world
 
@@ -191,6 +192,7 @@ def _create_object_from_state(
         obj = objects.Zombie(world, pos, player_obj)
         obj.health = obj_state.health
         obj.cooldown = obj_state.cooldown
+        obj.entity_id = obj_state.entity_id
         return obj
 
     elif isinstance(obj_state, SkeletonState):
@@ -200,6 +202,7 @@ def _create_object_from_state(
         obj = objects.Skeleton(world, pos, player_obj)
         obj.health = obj_state.health
         obj.reload = obj_state.reload
+        obj.entity_id = obj_state.entity_id
         return obj
 
     elif isinstance(obj_state, PlantState):
@@ -207,6 +210,7 @@ def _create_object_from_state(
         obj = objects.Plant(world, pos)
         obj.health = obj_state.health
         obj.grown = obj_state.grown
+        obj.entity_id = obj_state.entity_id
         return obj
 
     elif isinstance(obj_state, ArrowState):
@@ -214,25 +218,29 @@ def _create_object_from_state(
         facing = (obj_state.facing.x, obj_state.facing.y)
         obj = objects.Arrow(world, pos, facing)
         obj.health = obj_state.health
+        obj.entity_id = obj_state.entity_id
         return obj
 
     elif isinstance(obj_state, CowState):
         # Cow
         obj = objects.Cow(world, pos)
         obj.health = obj_state.health
+        obj.entity_id = obj_state.entity_id
         return obj
 
     elif isinstance(obj_state, FenceState):
         # Fence
         obj = objects.Fence(world, pos)
         obj.health = obj_state.health
+        obj.entity_id = obj_state.entity_id
         return obj
 
     else:
         # Unknown type - fallback to Cow
-        obj = objects.Cow(world, pos)
-        obj.health = obj_state.health
-        return obj
+        # obj = objects.Cow(world, pos)
+        # obj.health = obj_state.health
+        # return obj
+        raise ValueError(f"Unknown object type: {type(obj_state)}")
 
 
 def _restore_player_state(player: objects.Player, player_state) -> None:
@@ -262,6 +270,9 @@ def _restore_player_state(player: objects.Player, player_state) -> None:
     for achievement, value in player_state.achievements.model_dump().items():
         if value > 0:
             player.achievements[achievement] = value
+
+    # Restore the entity_id
+    player.entity_id = player_state.entity_id
 
 
 def reconstruct_world_with_helpers(
