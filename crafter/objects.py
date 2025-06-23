@@ -8,8 +8,6 @@ from loguru import logger
 
 # entity_id_counter = itertools.count(1)
 
-event_bus: list[str] = []
-
 
 class Object:
     """Base class for all game objects.
@@ -43,6 +41,7 @@ class Object:
         self.inventory = {"health": 0}
         self.removed = False
         self.entity_id = next(self.world.entity_id_counter)
+        self.world.event_bus.append(f"{self.__class__.__name__} created")
 
     # @property
     # def entity_id(self):
@@ -285,6 +284,7 @@ class Player(Object):
             else:
                 self.sleeping = False
                 self.achievements["wake_up"] += 1
+                self.world.event_bus.append(f"{self} woke up")
         if action == "noop":
             pass
         elif action.startswith("move_"):
@@ -296,6 +296,7 @@ class Player(Object):
         elif action == "sleep":
             if self.inventory["energy"] < constants.items["energy"]["max"]:
                 self.sleeping = True
+                self.world.event_bus.append(f"{self} is now sleeping")
         elif action.startswith("place_"):
             self._place(action[len("place_") :], target, material)
         elif action.startswith("make_"):
@@ -351,6 +352,7 @@ class Player(Object):
         """Wake up the player if they take damage."""
         if self.health < self._last_health:
             self.sleeping = False
+            self.world.event_bus.append(f"{self} woke from hurt")
         self._last_health = self.health
 
     def _move(self, direction):
@@ -502,9 +504,11 @@ class Cow(Object):
         """
         if self.health <= 0:
             self.world.remove(self)
+            self.world.event_bus.append(f"{self} died")
         if self.random.uniform() < 0.5:
             direction = self.random_dir()
             self.move(direction)
+            self.world.event_bus.append(f"{self} moved to {direction}")
 
 
 class Zombie(Object):
@@ -546,11 +550,14 @@ class Zombie(Object):
         """
         if self.health <= 0:
             self.world.remove(self)
+            self.world.event_bus.append(f"{self} died")
         dist = self.distance(self.player)
         if dist <= 8 and self.random.uniform() < 0.9:
             self.move(self.toward(self.player, self.random.uniform() < 0.8))
+            self.world.event_bus.append(f"{self} moved toward player")
         else:
             self.move(self.random_dir())
+            self.world.event_bus.append(f"{self} moved randomly")
         dist = self.distance(self.player)
         if dist <= 1:
             if self.cooldown:
@@ -562,6 +569,7 @@ class Zombie(Object):
                     damage = 2
                 self.player.health -= damage
                 self.cooldown = 5
+                self.world.event_bus.append(f"{self} attacked player")
 
 
 class Skeleton(Object):

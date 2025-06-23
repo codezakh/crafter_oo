@@ -91,6 +91,7 @@ class PlayerState(BaseObjectState):
     hunger: float
     fatigue: float
     recover: float
+    last_health: int
     name: Literal["player"] = "player"
 
 
@@ -142,7 +143,6 @@ class WorldState(BaseModel):
     chunk_size: Tuple[int, int]
     view: Tuple[int, int]  # Controls the range around which objects will be updated
     daylight: float
-    materials: List[List[Optional[str]]]  # 2D grid of materials
     objects: List[
         Annotated[
             Union[
@@ -160,10 +160,14 @@ class WorldState(BaseModel):
     entity_id_counter_state: int
     chunks: dict[tuple[int, int, int, int], set[int]]
     player: Optional[PlayerState] = None
+    materials: List[List[Optional[str]]] = Field(repr=False)  # 2D grid of materials
     step_count: int = Field(default=0, description="Current step count in the episode")
     serialized_random_state: str = Field(
         description="Base64 encoded pickle of numpy RandomState",
         repr=False,
+    )
+    event_bus: list[str] = Field(
+        default_factory=list, description="Event bus", repr=False
     )
 
     @property
@@ -236,6 +240,7 @@ def _export_object_state(obj: engine.GameObject) -> Union[
             hunger=game_obj._hunger,
             fatigue=game_obj._fatigue,
             recover=game_obj._recover,
+            last_health=game_obj._last_health,
         )
     elif isinstance(game_obj, objects.Cow):
         return CowState(**base_state)
@@ -321,6 +326,7 @@ def export_world_state(
         view=view,
         entity_id_counter_state=world.entity_id_counter.get_state(),
         chunks=chunks,
+        event_bus=world.event_bus,
     )
 
 

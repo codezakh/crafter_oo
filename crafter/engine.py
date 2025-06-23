@@ -109,6 +109,7 @@ class World:
             x: i for i, x in enumerate([None] + materials)
         }
         self.entity_id_counter = EntityIdCounter()
+        self.event_bus: list[str] = []
         self.reset()
 
     def reset(self, seed: Optional[int] = None) -> None:
@@ -126,6 +127,7 @@ class World:
         self._mat_map: np.ndarray = np.zeros(self.area, np.uint8)
         self._obj_map: np.ndarray = np.zeros(self.area, np.uint32)
         self.entity_id_counter.reset()
+        self.event_bus = []
 
     def set_random_state(self, state: Dict[str, Any]) -> None:
         """Set the random state from a saved state.

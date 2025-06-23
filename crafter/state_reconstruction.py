@@ -100,6 +100,9 @@ def reconstruct_world_from_state(
 
     world._chunks = world_chunks
 
+    # Set event bus
+    world.event_bus = state.event_bus
+
     return world
 
 
@@ -276,6 +279,7 @@ def _restore_player_state(player: objects.Player, player_state) -> None:
     player._hunger = player_state.hunger
     player._recover = player_state.recover
     player._fatigue = player_state.fatigue
+    player._last_health = player_state.last_health
 
     # Restore facing direction
     player.facing = (player_state.facing.x, player_state.facing.y)

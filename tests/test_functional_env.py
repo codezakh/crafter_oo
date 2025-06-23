@@ -10,9 +10,7 @@ import numpy as np
 import time
 
 from crafter.functional_env import (
-    FunctionalEnv,
     initial_state,
-    transition_impure,
 )
 from crafter import Env
 from crafter.state_export import export_world_state, WorldState
@@ -33,8 +31,8 @@ def test_functional_transition_matches_real_env():
         return d
 
     # Create regular environment with fixed seed
-    env_area = 9
-    episode_length = 1000
+    env_area = 64
+    episode_length = 10000
     env = Env(area=(env_area, env_area), length=episode_length, seed=42)
     env.reset()
 
@@ -95,48 +93,3 @@ def test_functional_transition_matches_real_env():
 
         # If they match, we can add the projected state to the history
         history.append(projected_state)
-
-
-def benchmark_functional_vs_original():
-    """Compare performance of functional vs original environment."""
-    print("\nBenchmarking functional vs original environment...")
-
-    try:
-        from crafter import Env
-
-        # Test original environment
-        print("Testing original environment...")
-        start_time = time.time()
-
-        env_orig = Env(area=(9, 9), length=100, seed=42)
-        obs = env_orig.reset()
-
-        for step in range(50):
-            action = np.random.randint(0, env_orig.action_space.n)
-            obs, reward, done, info = env_orig.step(action)
-            if done:
-                break
-
-        orig_time = time.time() - start_time
-        print(f"Original environment: {orig_time:.3f}s")
-
-        # Test functional environment
-        print("Testing functional environment...")
-        start_time = time.time()
-
-        env_func = FunctionalEnv(area=(32, 32), length=100, seed=42)
-        state = env_func.initial()
-
-        for step in range(50):
-            action = int(np.random.randint(0, env_func.action_space.n))
-            state, obs, reward, done, info = env_func.transition(state, action, step)
-            if done:
-                break
-
-        func_time = time.time() - start_time
-        print(f"Functional environment: {func_time:.3f}s")
-
-        print(f"Performance ratio (func/orig): {func_time/orig_time:.2f}x")
-
-    except ImportError as e:
-        print(f"Could not import original environment: {e}")
