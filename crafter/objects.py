@@ -3,6 +3,10 @@ import numpy as np
 from . import constants
 from . import engine
 
+import itertools
+
+# entity_id_counter = itertools.count(1)
+
 
 class Object:
     """Base class for all game objects.

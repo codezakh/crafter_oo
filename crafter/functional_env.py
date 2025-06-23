@@ -401,10 +401,13 @@ def balance_object(
             logger.debug(f"Adding {added_entity} to chunk {chunk}")
             world.add(added_entity)
     elif len(creatures) > int(target_max) and random.uniform() < despawn_prob:
-        obj = creatures[random.randint(0, len(creatures))]
+        obj_index = random.randint(0, len(creatures))
+        obj = creatures[obj_index]
         away = player.distance(obj.pos) >= despan_dist
         if away:
-            logger.debug(f"Removing {obj} from chunk {chunk}")
+            logger.debug(
+                f"Removing {obj} at creature_index={obj_index} from chunk {chunk}"
+            )
             world.remove(obj)
 
 

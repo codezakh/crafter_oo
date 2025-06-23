@@ -226,8 +226,11 @@ class Env(BaseClass):
                 logger.debug(f"Adding {added_entity} to chunk {chunk}")
                 self._world.add(added_entity)
         elif len(creatures) > int(target_max) and random.uniform() < despawn_prob:
-            obj = creatures[random.randint(0, len(creatures))]
+            obj_index = random.randint(0, len(creatures))
+            obj = creatures[obj_index]
             away = self._player.distance(obj.pos) >= despan_dist
             if away:
-                logger.debug(f"Removing {obj} from chunk {chunk}")
+                logger.debug(
+                    f"Removing {obj} at creature_index={obj_index} from chunk {chunk}"
+                )
                 self._world.remove(obj)
