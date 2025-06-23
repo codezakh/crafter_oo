@@ -6,6 +6,7 @@ from an exported state, including handling object relationships.
 """
 
 from typing import Dict, Optional, Any, TYPE_CHECKING
+from collections import defaultdict
 import itertools
 
 from . import engine, objects, constants
@@ -66,12 +67,15 @@ def reconstruct_world_from_state(
     # First pass: create player first (if exists)
     player_obj = None
 
+    obj_map: dict[int, engine.GameObject] = {}
+
     # Find and create player first
     for obj_state in state.objects:
         if isinstance(obj_state, PlayerState):
             player_obj = _create_player_from_state(world, obj_state)
             if player_obj is not None:
                 world.add(player_obj)
+                obj_map[player_obj.entity_id] = player_obj
             break
 
     # Second pass: create all other objects with proper relationships
@@ -82,9 +86,19 @@ def reconstruct_world_from_state(
         obj = _create_object_from_state(world, obj_state, player_obj)
         if obj is not None:
             world.add(obj)
+            obj_map[obj.entity_id] = obj
 
     # Set entity_id_counter
     world.entity_id_counter.set_state(state.entity_id_counter_state)
+
+    # Set chunks
+    world_chunks: dict[tuple[int, int, int, int], set[engine.GameObject]] = defaultdict(
+        set
+    )
+    for chunk_key, entity_ids in state.chunks.items():
+        world_chunks[chunk_key] = {obj_map[entity_id] for entity_id in entity_ids}
+
+    world._chunks = world_chunks
 
     return world
 

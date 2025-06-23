@@ -71,7 +71,7 @@ def initial_state(
     return export_world_state(world, view=view, step_count=0)
 
 
-def transition(state: WorldState, action: int) -> WorldState:
+def transition(state: WorldState, action: int) -> tuple[WorldState, engine.World]:
     """Apply an action to the current state and return the next state.
 
     Args:
@@ -120,51 +120,10 @@ def transition(state: WorldState, action: int) -> WorldState:
         for chunk, objs in world.chunks.items():
             balance_chunk(chunk, objs, player, world, daylight)
 
-    return export_world_state(world, step_count=state.step_count, view=state.view)
-
-
-def transition_impure(
-    state: WorldState, action: int, config: EnvConfig
-) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
-    """Apply an action to the current state and return the next state.
-
-    Args:
-        state: Current world state
-        action: Action index to apply
-        step: Current step number
-        config: Environment configuration
-
-    Returns:
-        Tuple of (next_state, observation, reward, done, info)
-    """
-    next_state = transition(state, action)
-
-    # Generate observation
-    obs = observation(next_state, render_size=config.size)
-
-    # Compute reward
-    reward = reward_function(next_state, config) if config.reward else 0.0
-
-    # Check if done
-    dead = next_state.player.health <= 0 if next_state.player else False
-    over = config.length and next_state.step_count >= config.length
-    done = bool(dead or over)
-
-    # Create info dict
-    info = {
-        "inventory": (
-            next_state.player.inventory.model_dump() if next_state.player else None
-        ),
-        "achievements": (
-            next_state.player.achievements.model_dump() if next_state.player else None
-        ),
-        "discount": 1 - float(dead),
-        # "semantic": _create_semantic_view(world),
-        "player_pos": tuple(next_state.player.position) if next_state.player else None,
-        "reward": reward,
-    }
-
-    return next_state, obs, reward, done, info
+    return (
+        export_world_state(world, step_count=state.step_count, view=state.view),
+        world,
+    )
 
 
 def observation(state: WorldState, render_size: Tuple[int, int]) -> np.ndarray:
@@ -415,112 +374,3 @@ def balance_object(
                 f"Removing {obj} at creature_index={obj_index} from chunk {chunk}, creatures={creatures}"
             )
             world.remove(obj)
-
-
-class FunctionalEnv:
-    """Functional version of the Crafter environment.
-
-    This environment has no mutable internal state. Instead, it explicitly
-    passes around a state and defines pure functions for transitions.
-    """
-
-    def __init__(
-        self,
-        area: Tuple[int, int] = (64, 64),
-        view: Tuple[int, int] = (9, 9),
-        size: Tuple[int, int] = (64, 64),
-        reward: bool = True,
-        length: int = 10000,
-        seed: Optional[int] = None,
-    ):
-        """Initialize the functional environment.
-
-        Args:
-            area: Size of the world grid (width, height)
-            view: Size of the local view (width, height)
-            size: Size of the observation image (width, height)
-            reward: Whether to compute rewards
-            length: Maximum episode length
-            seed: Random seed for world generation
-        """
-        self._area = area
-        self._config = EnvConfig(
-            view=view,
-            size=size,
-            reward=reward,
-            length=length,
-            seed=seed,
-        )
-
-    @property
-    def observation_space(self):
-        """Get the observation space."""
-        try:
-            import gymnasium as gym
-
-            return gym.spaces.Box(0, 255, tuple(self._config.size) + (3,), np.uint8)
-        except ImportError:
-            from collections import namedtuple
-
-            BoxSpace = namedtuple("BoxSpace", "low, high, shape, dtype")
-            return BoxSpace(0, 255, tuple(self._config.size) + (3,), np.uint8)
-
-    @property
-    def action_space(self):
-        """Get the action space."""
-        try:
-            import gymnasium as gym
-
-            return gym.spaces.Discrete(len(constants.actions))
-        except ImportError:
-            from collections import namedtuple
-
-            DiscreteSpace = namedtuple("DiscreteSpace", "n")
-            return DiscreteSpace(len(constants.actions))
-
-    @property
-    def action_names(self):
-        """Get the list of action names."""
-        return constants.actions
-
-    def initial(self, episode: int = 1) -> WorldState:
-        """Create an initial world state.
-
-        Args:
-            episode: Episode number for seeding (default: 1 to match regular env)
-
-        Returns:
-            Initial world state
-        """
-        return initial_state(
-            area=self._area,
-            episode=episode,
-            seed=self._config.seed,
-            view=self._config.view,
-        )
-
-    def transition(
-        self, state: WorldState, action: int, step: int
-    ) -> Tuple[WorldState, np.ndarray, float, bool, Dict[str, Any]]:
-        """Apply an action to the current state and return the next state.
-
-        Args:
-            state: Current world state
-            action: Action index to apply
-            step: Current step number
-
-        Returns:
-            Tuple of (next_state, observation, reward, done, info)
-        """
-        return transition_impure(state, action, self._config)
-
-    def render(self, state: WorldState) -> np.ndarray:
-        """Render the current state as an image.
-
-        Args:
-            state: World state to render
-
-        Returns:
-            Rendered image as numpy array
-        """
-        return observation(state, render_size=self._config.size)

@@ -87,10 +87,10 @@ class PlayerState(BaseObjectState):
     sleeping: bool
     achievements: Achievements
     inventory: Inventory
-    thirst: int
-    hunger: int
-    fatigue: int
-    recover: int
+    thirst: float
+    hunger: float
+    fatigue: float
+    recover: float
     name: Literal["player"] = "player"
 
 
@@ -158,6 +158,7 @@ class WorldState(BaseModel):
         ]
     ]
     entity_id_counter_state: int
+    chunks: dict[tuple[int, int, int, int], set[int]]
     player: Optional[PlayerState] = None
     step_count: int = Field(default=0, description="Current step count in the episode")
     serialized_random_state: str = Field(
@@ -304,6 +305,10 @@ def export_world_state(
     # Export random state
     serialized_random_state = _serialize_random_state(world.random)
 
+    chunks: dict[tuple[int, int, int, int], set[int]] = {}
+    for chunk_key, objs in world.chunks.items():
+        chunks[chunk_key] = {obj.entity_id for obj in objs}
+
     return WorldState(
         size=world.area,
         daylight=world.daylight,
@@ -315,6 +320,7 @@ def export_world_state(
         chunk_size=world._chunk_size,
         view=view,
         entity_id_counter_state=world.entity_id_counter.get_state(),
+        chunks=chunks,
     )
 
 

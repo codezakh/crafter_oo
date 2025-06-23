@@ -33,21 +33,36 @@ def test_functional_transition_matches_real_env():
         return d
 
     # Create regular environment with fixed seed
-    env = Env(area=(32, 32), length=1000, seed=42)
+    env_area = 9
+    episode_length = 1000
+    env = Env(area=(env_area, env_area), length=episode_length, seed=42)
     env.reset()
 
     assert env._player is not None
     assert env._step is not None
 
     history: list[WorldState] = []
+    actions: list[int] = []
 
-    for _ in range(1000):
+    action_map = {
+        0: "noop",
+        1: "move_left",
+        2: "move_right",
+        3: "move_up",
+        4: "move_down",
+        5: "do",
+        6: "sleep",
+    }
+
+    for _ in range(episode_length):
         # env._step should be n
         before_state = export_world_state(
             env._world, view=tuple(env._view), step_count=env._step
         )
 
         action = 0  # execute a no-op
+        action = np.random.randint(0, 7)
+        actions.append(action)
         env.step(action)
 
         # env._step should be n+1
@@ -59,7 +74,7 @@ def test_functional_transition_matches_real_env():
         )
 
         # Use functional environment's transition function
-        projected_state = transition(before_state, action)
+        projected_state, projected_world = transition(before_state, action)
         # the .step attrribute of the projected state should be n+1
 
         # The test does not make sense unless the steps match, so check
@@ -69,7 +84,13 @@ def test_functional_transition_matches_real_env():
         actual_dict = dump_and_sort(projected_state)
         expected_dict = dump_and_sort(expected_state)
 
-        # Compare the two dicts with detailed debugging
+        # Check that the materials match
+        assert actual_dict["materials"] == expected_dict["materials"]
+        # Pop the materials from the dicts
+        actual_dict.pop("materials")
+        expected_dict.pop("materials")
+
+        # Compare the rest of the attributes
         assert actual_dict == expected_dict
 
         # If they match, we can add the projected state to the history
@@ -87,7 +108,7 @@ def benchmark_functional_vs_original():
         print("Testing original environment...")
         start_time = time.time()
 
-        env_orig = Env(area=(32, 32), length=100, seed=42)
+        env_orig = Env(area=(9, 9), length=100, seed=42)
         obs = env_orig.reset()
 
         for step in range(50):

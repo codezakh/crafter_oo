@@ -4,8 +4,11 @@ from . import constants
 from . import engine
 
 import itertools
+from loguru import logger
 
 # entity_id_counter = itertools.count(1)
+
+event_bus: list[str] = []
 
 
 class Object:
