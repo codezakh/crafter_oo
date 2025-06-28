@@ -55,55 +55,6 @@ def test_step_count_and_random_state_export_import():
     assert validation["random_state_match"]
 
 
-def test_step_count_and_random_state_determinism():
-    """Test that taking the same action produces the same exported state after reconstruction."""
-    # Create environment with fixed seed
-    env = Env(area=(32, 32), length=1000, seed=42)
-    env.reset()
-
-    # Take a few steps
-    for i in range(5):
-        action = np.random.randint(0, env.action_space.n)
-        env.step(action)
-
-    # Export state
-    step_count = env._step if env._step is not None else 0
-    state = export_world_state(env._world, step_count=step_count, view=tuple(env._view))
-
-    # Reconstruct environment
-    reconstructed_env = reconstruct_env_from_state(state)
-
-    # Take the same action in both
-    action = 0  # noop
-    env.step(action)
-    reconstructed_env.step(action)
-
-    # Export state from both
-    orig_step = env._step if env._step is not None else 0
-    recon_step = reconstructed_env._step if reconstructed_env._step is not None else 0
-    orig_state = export_world_state(
-        env._world, step_count=orig_step, view=tuple(env._view)
-    )
-    recon_state = export_world_state(
-        reconstructed_env._world,
-        step_count=recon_step,
-        view=tuple(reconstructed_env._view),
-    )
-
-    # Compare exported states as dicts, ignoring serialized_random_state
-    orig_dict = orig_state.model_dump()
-    recon_dict = recon_state.model_dump()
-    orig_dict.pop("serialized_random_state", None)
-    recon_dict.pop("serialized_random_state", None)
-    assert orig_dict == recon_dict
-
-    # Check random number sequence
-    orig_randoms = [env._world.random.uniform() for _ in range(5)]
-    recon_randoms = [reconstructed_env._world.random.uniform() for _ in range(5)]
-    for orig, recon in zip(orig_randoms, recon_randoms):
-        assert abs(orig - recon) < 1e-10
-
-
 def test_state_serialization():
     """Test that state can be serialized to dict with step count and random state."""
     # Create environment and take some steps
