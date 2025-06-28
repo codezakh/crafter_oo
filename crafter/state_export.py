@@ -166,7 +166,7 @@ class WorldState(BaseModel):
     ]
     entity_id_counter_state: int
     chunks: List[ChunkState]
-    player: Optional[PlayerState] = None
+    player: PlayerState
     materials: List[List[Optional[str]]] = Field(repr=False)  # 2D grid of materials
     step_count: int = Field(default=0, description="Current step count in the episode")
     serialized_random_state: str = Field(
@@ -302,6 +302,7 @@ def export_world_state(
 
     # Export all objects
     object_states = []
+
     player_state: Optional[PlayerState] = None
 
     for obj in world.objects:
@@ -313,6 +314,9 @@ def export_world_state(
 
         if isinstance(obj, objects.Player):
             player_state = cast(PlayerState, obj_state)
+
+    if player_state is None:
+        raise ValueError("No player found in world state")
 
     # Export random state
     serialized_random_state = _serialize_random_state(world.random)
