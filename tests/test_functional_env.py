@@ -17,23 +17,54 @@ from crafter.state_export import export_world_state, WorldState
 from crafter.functional_env import transition
 
 
+# Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
+def dump_and_sort(state: WorldState) -> dict:
+    d = state.model_dump(exclude={"serialized_random_state"})
+    if "objects" in d and isinstance(d["objects"], list):
+        d["objects"] = sorted(d["objects"], key=lambda o: o.get("entity_id", 0))
+    if d.get("player") and isinstance(d["player"], dict):
+        # Ensure player dict is sorted for consistency (optional, not strictly needed)
+        d["player"] = dict(sorted(d["player"].items()))
+    # Make sure the chunks are sorted by chunk_key
+    d["chunks"] = sorted(d["chunks"], key=lambda c: c["chunk_key"])
+    # Make sure the objects in each chunk are sorted by entity_id
+    for chunk in d["chunks"]:
+        chunk["objects"] = sorted(chunk["objects"])
+    return d
+
+
+def test_functional_env_init_matches_real_env():
+    """Test that the functional environment's init matches the real environment."""
+    area = (64, 64)
+    seed = 42
+    view = (9, 9)
+    env = Env(area=area, view=view, length=10000, seed=seed)
+    env.reset()
+
+    assert env._step is not None
+
+    expected_state = export_world_state(
+        env._world, view=tuple(env._view), step_count=env._step
+    )
+
+    actual_state = initial_state(area=area, view=view, seed=seed)
+
+    expected_state_dict = dump_and_sort(expected_state)
+    actual_state_dict = dump_and_sort(actual_state)
+
+    # Pop the materials from the dicts
+    expected_materials = expected_state_dict.pop("materials")
+    actual_materials = actual_state_dict.pop("materials")
+
+    # Check that the materials match
+    assert expected_materials == actual_materials
+
+    # Compare the rest of the attributes
+    assert expected_state_dict == actual_state_dict
+
+
 def test_functional_transition_matches_real_env():
     """Test that the functional environment's transition matches the real environment."""
-
-    # Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
-    def dump_and_sort(state):
-        d = state.model_dump(exclude={"serialized_random_state"})
-        if "objects" in d and isinstance(d["objects"], list):
-            d["objects"] = sorted(d["objects"], key=lambda o: o.get("entity_id", 0))
-        if d.get("player") and isinstance(d["player"], dict):
-            # Ensure player dict is sorted for consistency (optional, not strictly needed)
-            d["player"] = dict(sorted(d["player"].items()))
-        # Make sure the chunks are sorted by chunk_key
-        d["chunks"] = sorted(d["chunks"], key=lambda c: c["chunk_key"])
-        # Make sure the objects in each chunk are sorted by entity_id
-        for chunk in d["chunks"]:
-            chunk["objects"] = sorted(chunk["objects"])
-        return d
 
     # Create regular environment with fixed seed
     env_area = 64

@@ -10,6 +10,10 @@ from . import engine
 from typing import Protocol
 
 
+class WorldGenerationProtocol(Protocol):
+    def __call__(self, world: engine.World, player: objects.Player) -> None: ...
+
+
 class SetMaterialProtocol(Protocol):
     def __call__(
         self,

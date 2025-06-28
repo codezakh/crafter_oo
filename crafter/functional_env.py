@@ -32,6 +32,7 @@ def initial_state(
     view: Tuple[int, int] = (9, 9),
     episode: int = 1,
     seed: Optional[int] = None,
+    generate_world: worldgen.WorldGenerationProtocol = worldgen.generate_world,
 ) -> WorldState:
     """Create an initial world state.
 
@@ -65,13 +66,16 @@ def initial_state(
     world.add(player)
 
     # Generate world
-    worldgen.generate_world(world, player)
+    generate_world(world, player)
 
     # Export and return the state with step_count=0
     return export_world_state(world, view=view, step_count=0)
 
 
-def transition(state: WorldState, action: int) -> tuple[WorldState, engine.World]:
+def transition(
+    state: WorldState,
+    action: int,
+) -> tuple[WorldState, engine.World]:
     """Apply an action to the current state and return the next state.
 
     Args:
