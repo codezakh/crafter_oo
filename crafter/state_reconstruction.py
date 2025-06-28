@@ -212,6 +212,7 @@ def _create_object_from_state(
         obj.health = obj_state.health
         obj.cooldown = obj_state.cooldown
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     elif isinstance(obj_state, SkeletonState):
@@ -222,6 +223,7 @@ def _create_object_from_state(
         obj.health = obj_state.health
         obj.reload = obj_state.reload
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     elif isinstance(obj_state, PlantState):
@@ -230,6 +232,7 @@ def _create_object_from_state(
         obj.health = obj_state.health
         obj.grown = obj_state.grown
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     elif isinstance(obj_state, ArrowState):
@@ -238,6 +241,7 @@ def _create_object_from_state(
         obj = objects.Arrow(world, pos, facing)
         obj.health = obj_state.health
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     elif isinstance(obj_state, CowState):
@@ -245,6 +249,7 @@ def _create_object_from_state(
         obj = objects.Cow(world, pos)
         obj.health = obj_state.health
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     elif isinstance(obj_state, FenceState):
@@ -252,6 +257,7 @@ def _create_object_from_state(
         obj = objects.Fence(world, pos)
         obj.health = obj_state.health
         obj.entity_id = obj_state.entity_id
+        obj.removed = obj_state.removed
         return obj
 
     else:

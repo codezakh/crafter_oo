@@ -77,6 +77,7 @@ class BaseObjectState(BaseModel):
     position: Position
     health: int
     name: Literal["base"] = "base"
+    removed: bool = False
 
 
 class PlayerState(BaseObjectState):
