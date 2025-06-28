@@ -72,7 +72,7 @@ def main():
                     action = action_map[event.key]
 
                     # Apply transition
-                    state = transition(state, action)
+                    state, _ = transition(state, action)
                     step += 1
 
         # Render current state
