@@ -16,14 +16,10 @@ from crafter.configurable.laws import (
     DieOnLavaLaw,
     PlayerAttackLaw,
     ZombieUpdateLaw,
+    CollectMaterialLaw,
 )
 from crafter.state_export import WorldState
 from crafter import constants
-
-movement_law = MovementLaw()
-die_on_lava_law = DieOnLavaLaw()
-attack_law = PlayerAttackLaw()
-zombie_update_law = ZombieUpdateLaw()
 
 action_map = {
     "move_left": 0,
@@ -45,11 +41,23 @@ action_map = {
     "noop": 16,
 }
 
+movement_law = MovementLaw()
+die_on_lava_law = DieOnLavaLaw()
+attack_law = PlayerAttackLaw()
+zombie_update_law = ZombieUpdateLaw()
+collect_material_law = CollectMaterialLaw()
+
 
 def transition(state: WorldState, action: int) -> WorldState:
     str_action = constants.actions[action]
 
-    laws = [movement_law, die_on_lava_law, attack_law, zombie_update_law]
+    laws = [
+        movement_law,
+        die_on_lava_law,
+        attack_law,
+        zombie_update_law,
+        collect_material_law,
+    ]
 
     for law in laws:
         if law.scope(state, str_action):

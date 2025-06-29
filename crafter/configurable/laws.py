@@ -11,10 +11,12 @@ from ..state_export import (
     PlayerState,
     ArrowState,
 )
-from typing import Type, Optional
+from typing import Type, Optional, cast
 from .physics_engine import WorldLaw, Event
 from dataclasses import dataclass
 from typing_extensions import assert_never
+from crafter import constants as crafter_constants
+from loguru import logger
 
 
 @dataclass
@@ -339,3 +341,96 @@ class ZombieUpdateLaw:
                     events.append(ZombieAttackedPlayer())
 
         return state, events[-1] if events else None
+
+
+@dataclass
+class PlayerDrankWater(Event):
+    pass
+
+
+class DrinkWaterFromSourceLaw:
+    def scope(self, state: WorldState, action: str) -> bool:
+        material, occupant = state.get_target_tile()
+        if material == "water" and occupant is None and action == "do":
+            return True
+        return False
+
+    def apply(
+        self, state: WorldState, action: str
+    ) -> tuple[WorldState, PlayerDrankWater]:
+        state = state.model_copy(deep=True)
+        state.player.thirst = 0
+        return state, PlayerDrankWater()
+
+
+@dataclass
+class PlayerCollectedMaterial(Event):
+    pass
+
+
+@dataclass
+class PlayerRemovedMaterialFromWorld(Event):
+    pass
+
+
+class CollectMaterialLaw:
+    def __init__(
+        self,
+        collectable_configuration: Optional[
+            dict[crafter_constants.CollectableT, crafter_constants.CollectRecipe]
+        ] = None,
+    ):
+        self.collectable_configuration = (
+            collectable_configuration or crafter_constants.collect
+        )
+
+    def scope(self, state: WorldState, action: str) -> bool:
+        material, occupant = state.get_target_tile()
+        if (
+            material in self.collectable_configuration
+            and occupant is None
+            and action == "do"
+        ):
+            return True
+        return False
+
+    def apply(
+        self, state: WorldState, action: str
+    ) -> tuple[
+        WorldState, PlayerCollectedMaterial | PlayerRemovedMaterialFromWorld | NoOp
+    ]:
+        state = state.model_copy(deep=True)
+
+        material, _ = state.get_target_tile()
+
+        material = cast(crafter_constants.CollectableT, material)
+
+        recipe = self.collectable_configuration[material]
+
+        for required_item, required_amount in recipe["require"].items():
+            try:
+                player_inventory_amount = getattr(state.player.inventory, required_item)
+            except AttributeError:
+                player_inventory_amount = 0
+
+            if player_inventory_amount < required_amount:
+                return state, NoOp()
+
+        # All conditions are met, so we can collect the material by removing
+        # it from the world first.
+        target = state.player.facing + state.player.position
+        state.materials[target.x][target.y] = recipe["leaves"]
+
+        # Now we can add the material to the player's inventory.
+        collection_roll = state.random_state.uniform()
+        if collection_roll < recipe["probability"]:
+            for item, amount in recipe["receive"].items():
+                print(item, amount)
+                setattr(
+                    state.player.inventory,
+                    item,
+                    getattr(state.player.inventory, item) + amount,
+                )
+            return state, PlayerCollectedMaterial()
+        else:
+            return state, PlayerRemovedMaterialFromWorld()

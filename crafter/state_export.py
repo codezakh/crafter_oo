@@ -232,6 +232,10 @@ class WorldState(BaseModel):
                 return material, obj
         return material, None
 
+    def get_target_tile(self) -> tuple[Optional[str], Optional[BaseObjectState]]:
+        """Get the tile targeted by the player."""
+        return self.get_tile(self.player.position + self.player.facing)
+
     @cached_property
     def random_state(self) -> np.random.RandomState:
         """Deserialize the random state."""

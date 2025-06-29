@@ -12,8 +12,11 @@ from crafter.configurable.laws import (
     ZombieUpdateLaw,
     ZombieGaveChase,
     ZombieAttackedPlayer,
+    CollectMaterialLaw,
+    PlayerCollectedMaterial,
 )
 import rich
+from crafter import constants as crafter_constants
 
 
 def test_movement_law():
@@ -110,3 +113,21 @@ def test_zombie_update_law():
     state, event = zombie_update_law.apply(state, "")
 
     assert isinstance(event, ZombieAttackedPlayer)
+
+
+def test_collect_material_law():
+    state = initial_state()
+
+    collect_material_law = CollectMaterialLaw()
+
+    # Put a tree on the left of the player
+    state.materials[state.player.position.x - 1][state.player.position.y] = "tree"
+
+    # Make the player face the tree
+    state.player.facing = Position(x=-1, y=0)
+
+    state, event = collect_material_law.apply(state, "do")
+
+    assert isinstance(event, PlayerCollectedMaterial)
+
+    assert state.player.inventory.wood == 1
