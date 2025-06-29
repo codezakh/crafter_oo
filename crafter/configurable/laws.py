@@ -362,6 +362,18 @@ class DrinkWaterFromSourceLaw:
         state.player.thirst = 0
         return state, PlayerDrankWater()
 
+    def likelihood(
+        self, state: WorldState, action: str, next_state: WorldState
+    ) -> float:
+        # Apply the law
+        expected_next_state, _ = self.apply(state, action)
+
+        # Check that the player's thirst has changed
+        if expected_next_state.player.thirst != next_state.player.thirst:
+            return 0.0
+
+        return 1.0
+
 
 @dataclass
 class PlayerCollectedMaterial(Event):
@@ -434,3 +446,97 @@ class CollectMaterialLaw:
             return state, PlayerCollectedMaterial()
         else:
             return state, PlayerRemovedMaterialFromWorld()
+
+    def likelihood(
+        self, state: WorldState, action: str, next_state: WorldState
+    ) -> float:
+        # Apply the law
+        expected_next_state, _ = self.apply(state, action)
+
+        # Check that the player's inventory has changed
+        if expected_next_state.player.inventory != next_state.player.inventory:
+            return 0.0
+
+        # Check that the material of the target tile is the same
+        # in both the state and the next state
+        target = expected_next_state.player.facing + expected_next_state.player.position
+        material, _ = expected_next_state.get_tile(target)
+        next_material, _ = next_state.get_tile(target)
+        if material != next_material:
+            return 0.0
+
+        return 1.0
+
+
+@dataclass
+class LifeStatsUpdated(Event):
+    pass
+
+
+class UpdateLifeStatsLaw:
+    def scope(self, state: WorldState, action: str) -> bool:
+        return True
+
+    def apply(
+        self, state: WorldState, action: str
+    ) -> tuple[WorldState, LifeStatsUpdated]:
+        state = state.model_copy(deep=True)
+        if state.player.sleeping:
+            state.player.hunger += 0.5
+        else:
+            state.player.hunger += 1
+
+        if state.player.hunger > 25:
+            state.player.hunger = 0
+            state.player.inventory.food -= 1
+
+        if state.player.thirst > 20:
+            state.player.thirst = 0
+            state.player.inventory.drink -= 1
+
+        if state.player.sleeping:
+            state.player.fatigue = min(state.player.fatigue - 1, 0)
+        else:
+            state.player.fatigue += 1
+
+        if state.player.fatigue < -10:
+            state.player.fatigue = 0
+            state.player.inventory.energy += 1
+        if state.player.fatigue > 30:
+            state.player.fatigue = 0
+            state.player.inventory.energy -= 1
+
+        return state, LifeStatsUpdated()
+
+    def likelihood(
+        self, state: WorldState, action: str, next_state: WorldState
+    ) -> float:
+        # Apply the law
+        expected_next_state, _ = self.apply(state, action)
+
+        # Check that the player's life stats have changed
+        if expected_next_state.player.hunger != next_state.player.hunger:
+            return 0.0
+        if expected_next_state.player.thirst != next_state.player.thirst:
+            return 0.0
+        if expected_next_state.player.fatigue != next_state.player.fatigue:
+            return 0.0
+
+        # Check that the player's inventory has changed
+        if (
+            expected_next_state.player.inventory.energy
+            != next_state.player.inventory.energy
+        ):
+            return 0.0
+        if (
+            expected_next_state.player.inventory.food
+            != next_state.player.inventory.food
+        ):
+            return 0.0
+        if (
+            expected_next_state.player.inventory.drink
+            != next_state.player.inventory.drink
+        ):
+            return 0.0
+
+        return 1.0
