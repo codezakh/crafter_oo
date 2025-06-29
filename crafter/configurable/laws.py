@@ -540,3 +540,68 @@ class UpdateLifeStatsLaw:
             return 0.0
 
         return 1.0
+
+
+@dataclass
+class CowMoved(Event):
+    pass
+
+
+class CowMovementLaw:
+    def __init__(
+        self,
+        move_probability: float = 0.5,
+        move_direction_distribution: tuple[float, float, float, float] = (
+            0.25,
+            0.25,
+            0.25,
+            0.25,
+        ),
+    ):
+        self.move_probability = move_probability
+        self.move_direction_distribution = list(move_direction_distribution)
+
+    def scope(self, state: WorldState, action: str) -> bool:
+        cows_in_range = self.get_cows_in_range(state)
+        if len(cows_in_range) == 0:
+            return False
+        return True
+
+    def get_cows_in_range(self, state: WorldState) -> list[CowState]:
+        view_distance = max(state.view)
+        cows: list[CowState] = []
+        for game_obj in state.objects:
+            if not isinstance(game_obj, CowState):
+                continue
+            cows.append(game_obj)
+        cows_in_range: list[CowState] = []
+        for cow in cows:
+            player_pos = state.player.position
+            if cow.distance(player_pos) <= 2 * view_distance:
+                cows_in_range.append(cow)
+        return cows_in_range
+
+    def apply(self, state: WorldState, action: str) -> tuple[WorldState, CowMoved]:
+        state = state.model_copy(deep=True)
+
+        cows_in_range = self.get_cows_in_range(state)
+
+        for cow in cows_in_range:
+            move_roll = state.random_state.uniform()
+            if move_roll < self.move_probability:
+                direction = state.random_state.choice(
+                    ["left", "right", "up", "down"], p=self.move_direction_distribution
+                )
+                match direction:
+                    case "left":
+                        cow.position = cow.position + Position(x=-1, y=0)
+                    case "right":
+                        cow.position = cow.position + Position(x=1, y=0)
+                    case "up":
+                        cow.position = cow.position + Position(x=0, y=-1)
+                    case "down":
+                        cow.position = cow.position + Position(x=0, y=1)
+                    case _:
+                        assert_never(direction)
+
+        return state, CowMoved()

@@ -1,6 +1,6 @@
 import pytest
 from crafter.functional_env import initial_state
-from crafter.state_export import Position, WorldState, ZombieState
+from crafter.state_export import Position, WorldState, ZombieState, CowState
 from crafter.configurable.laws import (
     MovementLaw,
     DieOnLavaLaw,
@@ -14,6 +14,10 @@ from crafter.configurable.laws import (
     ZombieAttackedPlayer,
     CollectMaterialLaw,
     PlayerCollectedMaterial,
+    UpdateLifeStatsLaw,
+    LifeStatsUpdated,
+    CowMovementLaw,
+    CowMoved,
 )
 import rich
 from crafter import constants as crafter_constants
@@ -131,3 +135,41 @@ def test_collect_material_law():
     assert isinstance(event, PlayerCollectedMaterial)
 
     assert state.player.inventory.wood == 1
+
+
+def test_life_stats_update_law():
+    state = initial_state()
+
+    life_stats_update_law = UpdateLifeStatsLaw()
+
+    state, event = life_stats_update_law.apply(state, "")
+
+    assert isinstance(event, LifeStatsUpdated)
+
+
+def test_cow_movement_law():
+    state = initial_state()
+
+    # Remove all objects from the world
+    state.objects = []
+
+    # Put a cow on the left of the player
+    state.objects.append(
+        CowState(
+            entity_id=17,
+            position=Position(x=state.player.position.x - 1, y=state.player.position.y),
+            health=1,
+        )
+    )
+
+    cow_movement_law = CowMovementLaw(
+        move_probability=1.0,
+        move_direction_distribution=(1.0, 0.0, 0.0, 0.0),
+    )
+
+    state, event = cow_movement_law.apply(state, "")
+
+    assert isinstance(event, CowMoved)
+
+    # Check that the cow is now 2 tiles away from the player
+    assert state.objects[0].distance(state.player.position) == 2
