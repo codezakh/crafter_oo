@@ -61,16 +61,20 @@ class MovementLaw:
         state.player.facing = Position(x=facing[0], y=facing[1])
 
         # Before moving the player, we check if the target position is free
-        target = Position(
-            x=state.player.position.x + facing[0], y=state.player.position.y + facing[1]
-        )
+        # target = Position(
+        #     x=state.player.position.x + facing[0], y=state.player.position.y + facing[1]
+        # )
         # A position is free if it is not occupied by an object and the material is walkable
-        material, obj = state.get_tile(target)
-        if obj is not None or material not in self.walkable_materials:
+        # material, obj = state.get_tile(target)
+        material, obj = state.get_target_tile()
+        if obj is not None:
+            return state, NoOp()
+
+        if material not in self.walkable_materials:
             return state, NoOp()
 
         # Update the position of the player
-        state.player.position = target
+        state.player.position += state.player.facing
 
         return state, PlayerMoved()
 
@@ -437,7 +441,6 @@ class CollectMaterialLaw:
         collection_roll = state.random_state.uniform()
         if collection_roll < recipe["probability"]:
             for item, amount in recipe["receive"].items():
-                print(item, amount)
                 setattr(
                     state.player.inventory,
                     item,
@@ -557,9 +560,11 @@ class CowMovementLaw:
             0.25,
             0.25,
         ),
+        walkable_materials: tuple[str, ...] = ("grass", "path", "sand"),
     ):
         self.move_probability = move_probability
         self.move_direction_distribution = list(move_direction_distribution)
+        self.walkable_materials = {_ for _ in walkable_materials}
 
     def scope(self, state: WorldState, action: str) -> bool:
         cows_in_range = self.get_cows_in_range(state)
@@ -581,6 +586,20 @@ class CowMovementLaw:
                 cows_in_range.append(cow)
         return cows_in_range
 
+    def move_cow(
+        self,
+        state: WorldState,
+        cow: CowState,
+        direction: np.ndarray,
+    ) -> bool:
+        material, occupant = state.get_tile(cow.position + direction)
+        if material not in self.walkable_materials:
+            return False
+        if occupant is not None:
+            return False
+        cow.position = cow.position + direction
+        return True
+
     def apply(self, state: WorldState, action: str) -> tuple[WorldState, CowMoved]:
         state = state.model_copy(deep=True)
 
@@ -594,13 +613,13 @@ class CowMovementLaw:
                 )
                 match direction:
                     case "left":
-                        cow.position = cow.position + Position(x=-1, y=0)
+                        self.move_cow(state, cow, np.array((-1, 0)))
                     case "right":
-                        cow.position = cow.position + Position(x=1, y=0)
+                        self.move_cow(state, cow, np.array((1, 0)))
                     case "up":
-                        cow.position = cow.position + Position(x=0, y=-1)
+                        self.move_cow(state, cow, np.array((0, -1)))
                     case "down":
-                        cow.position = cow.position + Position(x=0, y=1)
+                        self.move_cow(state, cow, np.array((0, 1)))
                     case _:
                         assert_never(direction)
 

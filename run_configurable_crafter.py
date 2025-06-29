@@ -17,6 +17,8 @@ from crafter.configurable.laws import (
     PlayerAttackLaw,
     ZombieUpdateLaw,
     CollectMaterialLaw,
+    UpdateLifeStatsLaw,
+    CowMovementLaw,
 )
 from crafter.state_export import WorldState
 from crafter import constants
@@ -46,6 +48,8 @@ die_on_lava_law = DieOnLavaLaw()
 attack_law = PlayerAttackLaw()
 zombie_update_law = ZombieUpdateLaw()
 collect_material_law = CollectMaterialLaw()
+update_life_stats_law = UpdateLifeStatsLaw()
+cow_movement_law = CowMovementLaw()
 
 
 def transition(state: WorldState, action: int) -> WorldState:
@@ -55,8 +59,10 @@ def transition(state: WorldState, action: int) -> WorldState:
         movement_law,
         die_on_lava_law,
         attack_law,
-        zombie_update_law,
         collect_material_law,
+        zombie_update_law,
+        cow_movement_law,
+        update_life_stats_law,
     ]
 
     for law in laws:

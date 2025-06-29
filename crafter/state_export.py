@@ -226,7 +226,12 @@ class WorldState(BaseModel):
         ],
     ]:
         """Get the material and object occupying a tile in the world."""
-        material = self.materials[pos.x][pos.y]
+        try:
+            material = self.materials[pos.x][pos.y]
+        except IndexError:
+            # We need to handle this gracefully because laws can check
+            # arbitrary tiles
+            material = None
         for obj in self.objects:
             if obj.position == pos:
                 return material, obj
