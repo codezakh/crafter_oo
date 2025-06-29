@@ -1,4 +1,5 @@
-from typing import Protocol
+from typing import Literal
+import numpy as np
 from ..state_export import (
     WorldState,
     Position,
@@ -13,6 +14,7 @@ from ..state_export import (
 from typing import Type, Optional
 from .physics_engine import WorldLaw, Event
 from dataclasses import dataclass
+from typing_extensions import assert_never
 
 
 @dataclass
@@ -60,12 +62,9 @@ class MovementLaw:
         target = Position(
             x=state.player.position.x + facing[0], y=state.player.position.y + facing[1]
         )
-
         # A position is free if it is not occupied by an object and the material is walkable
-        for obj in state.objects:
-            if obj.position.x == target.x and obj.position.y == target.y:
-                return state, NoOp()
-        if state.materials[target.x][target.y] not in self.walkable_materials:
+        material, obj = state.get_tile(target)
+        if obj is not None or material not in self.walkable_materials:
             return state, NoOp()
 
         # Update the position of the player
@@ -208,3 +207,135 @@ class PlayerAttackLaw:
                 return state, NoOp()
             case _:
                 return state, NoOp()
+
+
+@dataclass
+class ZombieGaveChase(Event):
+    pass
+
+
+@dataclass
+class ZombieAttackedPlayer(Event):
+    pass
+
+
+class ZombieUpdateLaw:
+    def __init__(
+        self,
+        max_chase_distance: int = 8,
+        chase_player_probability: float = 0.9,
+        chase_along_long_axis_probability: float = 0.8,
+        random_direction_distribution: tuple[float, float, float, float] = (
+            0.25,
+            0.25,
+            0.25,
+            0.25,
+        ),
+        zombie_attack_range: int = 1,
+        zombie_attack_damage: int = 2,
+        zombie_attack_cooldown: int = 5,
+        walkable_materials: tuple[str, ...] = ("grass", "path", "sand"),
+    ):
+        self.max_chase_distance = max_chase_distance
+        self.chase_player_probability = chase_player_probability
+        self.chase_along_long_axis_probability = chase_along_long_axis_probability
+        self.walkable_materials = {_ for _ in walkable_materials}
+        self.random_direction_distribution = random_direction_distribution
+        self.zombie_attack_range = zombie_attack_range
+        self.zombie_attack_damage = zombie_attack_damage
+        self.zombie_attack_cooldown = zombie_attack_cooldown
+
+    def get_zombies_in_range(self, state: WorldState) -> list[ZombieState]:
+        view_distance = max(state.view)
+        zombies: list[ZombieState] = []
+        for game_obj in state.objects:
+            if not isinstance(game_obj, ZombieState):
+                continue
+            zombies.append(game_obj)
+        zombies_in_range: list[ZombieState] = []
+        for zombie in zombies:
+            player_pos = state.player.position
+            if zombie.distance(player_pos) <= 2 * view_distance:
+                zombies_in_range.append(zombie)
+        return zombies_in_range
+
+    def scope(self, state: WorldState, action: str) -> bool:
+        zombies_in_range = self.get_zombies_in_range(state)
+        if len(zombies_in_range) == 0:
+            return False
+        return True
+
+    def move_zombie(
+        self, state: WorldState, zombie: ZombieState, vector: np.ndarray
+    ) -> bool:
+        material, occupant = state.get_tile(zombie.position + vector)
+        if material not in self.walkable_materials:
+            return False
+        if occupant is not None:
+            return False
+        zombie.position = zombie.position + vector
+        return True
+
+    def apply(
+        self, state: WorldState, action: str
+    ) -> tuple[WorldState, Optional[ZombieGaveChase | ZombieAttackedPlayer]]:
+        state = state.model_copy(deep=True)
+
+        zombies_in_range = self.get_zombies_in_range(state)
+
+        events: list[ZombieGaveChase | ZombieAttackedPlayer] = []
+        for zombie in zombies_in_range:
+            distance_to_player = zombie.distance(state.player.position)
+            in_chase_range = distance_to_player <= self.max_chase_distance
+            chase_roll = state.random_state.uniform()
+            chase_roll_succeeded = chase_roll < self.chase_player_probability
+            if in_chase_range and chase_roll_succeeded:
+                chase_along_long_axis_roll_succeeded = (
+                    state.random_state.uniform()
+                    < self.chase_along_long_axis_probability
+                )
+                chase_vector = zombie.toward(
+                    state.player.position,
+                    chase_along_long_axis_roll_succeeded,
+                )
+                moved = self.move_zombie(state, zombie, chase_vector)
+                if moved:
+                    events.append(ZombieGaveChase())
+            else:
+                # Move the zombie randomly
+                # Sample a random direction from the distribution
+                direction: Literal["left", "right", "up", "down"] = (
+                    state.random_state.choice(
+                        ["left", "right", "up", "down"],
+                        p=self.random_direction_distribution,
+                    )
+                )
+                match direction:
+                    case "left":
+                        self.move_zombie(state, zombie, np.array((-1, 0)))
+                    case "right":
+                        self.move_zombie(state, zombie, np.array((1, 0)))
+                    case "up":
+                        self.move_zombie(state, zombie, np.array((0, -1)))
+                    case "down":
+                        self.move_zombie(state, zombie, np.array((0, 1)))
+                    case _:
+                        assert_never(direction)
+
+            # The zombie should strike the player if it is close enough
+            distance_to_player = zombie.distance(state.player.position)
+
+            if distance_to_player <= self.zombie_attack_range:
+                if zombie.cooldown:
+                    zombie.cooldown -= 1
+                else:
+                    # This never actually gets trigger in the Crafter game engine.
+                    if state.player.sleeping:
+                        damage = 7
+                    else:
+                        damage = self.zombie_attack_damage
+                    state.player.health -= damage
+                    zombie.cooldown = self.zombie_attack_cooldown
+                    events.append(ZombieAttackedPlayer())
+
+        return state, events[-1] if events else None

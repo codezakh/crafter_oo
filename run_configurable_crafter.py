@@ -11,13 +11,19 @@ import numpy as np
 import pygame
 
 from crafter.functional_env import initial_state, observation
-from crafter.configurable.laws import MovementLaw, DieOnLavaLaw, PlayerAttackLaw
+from crafter.configurable.laws import (
+    MovementLaw,
+    DieOnLavaLaw,
+    PlayerAttackLaw,
+    ZombieUpdateLaw,
+)
 from crafter.state_export import WorldState
 from crafter import constants
 
 movement_law = MovementLaw()
 die_on_lava_law = DieOnLavaLaw()
 attack_law = PlayerAttackLaw()
+zombie_update_law = ZombieUpdateLaw()
 
 action_map = {
     "move_left": 0,
@@ -43,7 +49,7 @@ action_map = {
 def transition(state: WorldState, action: int) -> WorldState:
     str_action = constants.actions[action]
 
-    laws = [movement_law, die_on_lava_law, attack_law]
+    laws = [movement_law, die_on_lava_law, attack_law, zombie_update_law]
 
     for law in laws:
         if law.scope(state, str_action):

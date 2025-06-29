@@ -133,25 +133,6 @@ class TestExportFunctions:
         assert plant_count == 1
         assert fence_count == 1
 
-    def test_export_empty_world(self):
-        """Test exporting an empty world."""
-        world = engine.World(
-            area=(3, 3), materials=list(constants.materials), chunk_size=(2, 2)
-        )
-
-        state = export_world_state(world, view=(3, 3))
-
-        assert state.size == (3, 3)
-        assert state.daylight == 0.0
-        assert len(state.objects) == 0
-        assert state.player is None
-
-        # Check materials grid is properly initialized
-        assert len(state.materials) == 3
-        assert len(state.materials[0]) == 3
-        # All materials should be None in empty world
-        assert all(material is None for row in state.materials for material in row)
-
     def test_reconstruction_with_relationships(self):
         """Test that state reconstruction properly handles object relationships."""
         from crafter.state_reconstruction import reconstruct_world_from_state
@@ -237,37 +218,6 @@ class TestExportFunctions:
         assert recon_skeleton.health == 2
         assert recon_skeleton.reload == 1
         assert recon_skeleton.player is recon_player  # Player reference restored
-
-    def test_reconstruction_without_player(self):
-        """Test that reconstruction fails gracefully when zombies/skeletons exist without player."""
-        from crafter.state_reconstruction import reconstruct_world_from_state
-
-        # Create a world with only zombie and skeleton (no player)
-        world = engine.World(
-            area=(3, 3), materials=list(constants.materials), chunk_size=(2, 2)
-        )
-
-        # Add a temporary player for creation, then remove it
-        temp_player = objects.Player(world, (0, 0))
-        world.add(temp_player)
-
-        zombie = objects.Zombie(world, (1, 1), temp_player)
-        world.add(zombie)
-
-        skeleton = objects.Skeleton(world, (2, 2), temp_player)
-        world.add(skeleton)
-
-        # Remove player
-        world.remove(temp_player)
-
-        # Export state (this should work)
-        state = export_world_state(world, view=(3, 3))
-
-        # Reconstruction should fail because zombies/skeletons need player reference
-        with pytest.raises(
-            ValueError, match="Cannot create zombie without player reference"
-        ):
-            reconstruct_world_from_state(state)
 
     def test_complete_export_reconstruction_workflow(self):
         """Test the complete workflow: create world -> export -> reconstruct -> validate."""

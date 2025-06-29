@@ -10,6 +10,8 @@ import numpy as np
 from pydantic import BaseModel, Field
 import pickle
 import base64
+from functools import cached_property
+
 
 from . import objects
 from . import engine
@@ -20,6 +22,16 @@ class Position(BaseModel):
 
     x: int
     y: int
+
+    def __add__(self, other: "Position | np.ndarray | tuple[int, int]") -> "Position":
+        if isinstance(other, Position):
+            return Position(x=self.x + other.x, y=self.y + other.y)
+        elif isinstance(other, np.ndarray):
+            return Position(x=self.x + int(other[0]), y=self.y + int(other[1]))
+        elif isinstance(other, tuple):
+            return Position(x=self.x + other[0], y=self.y + other[1])
+        else:
+            raise ValueError(f"Cannot add {type(other)} to Position")
 
 
 class Inventory(BaseModel):
@@ -78,6 +90,27 @@ class BaseObjectState(BaseModel):
     health: int
     name: Literal["base"] = "base"
     removed: bool = False
+
+    def distance(self, pos: Position) -> int:
+        """Calculate the Manhattan distance between two objects."""
+        return abs(self.position.x - pos.x) + abs(self.position.y - pos.y)
+
+    def toward(self, target: Position, long_axis: bool = True) -> np.ndarray:
+        """Calculate the direction to move towards a position.
+
+        Args:
+            target: The position to move towards
+            long_axis: Whether to prefer movement along the longer axis
+
+        Returns:
+            np.ndarray: The direction to move towards the target
+        """
+        offset = target.x - self.position.x, target.y - self.position.y
+        dists = np.abs(offset)
+        if dists[0] > dists[1] if long_axis else dists[0] <= dists[1]:
+            return np.array((np.sign(offset[0]), 0))
+        else:
+            return np.array((0, np.sign(offset[1])))
 
 
 class PlayerState(BaseObjectState):
@@ -178,7 +211,28 @@ class WorldState(BaseModel):
         default_factory=list, description="Event bus", repr=False
     )
 
-    @property
+    def get_tile(self, pos: Position) -> tuple[
+        Optional[str],
+        Optional[
+            Union[
+                PlayerState,
+                CowState,
+                ZombieState,
+                SkeletonState,
+                ArrowState,
+                PlantState,
+                FenceState,
+            ]
+        ],
+    ]:
+        """Get the material and object occupying a tile in the world."""
+        material = self.materials[pos.x][pos.y]
+        for obj in self.objects:
+            if obj.position == pos:
+                return material, obj
+        return material, None
+
+    @cached_property
     def random_state(self) -> np.random.RandomState:
         """Deserialize the random state."""
         state_bytes = base64.b64decode(self.serialized_random_state)

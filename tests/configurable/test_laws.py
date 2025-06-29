@@ -9,6 +9,9 @@ from crafter.configurable.laws import (
     PlayerAttackLaw,
     MonsterDied,
     MonsterDamaged,
+    ZombieUpdateLaw,
+    ZombieGaveChase,
+    ZombieAttackedPlayer,
 )
 import rich
 
@@ -71,3 +74,39 @@ def test_attack_law():
 
     # Check that the zombie is removed from the world
     assert len(state.objects) == 0
+
+
+def test_zombie_update_law():
+    state = initial_state()
+
+    # Remove all objects from the world
+    state.objects = []
+
+    # Put a zombie on the left of the player, 3 tiles away
+    state.objects.append(
+        ZombieState(
+            entity_id=17,
+            position=Position(x=state.player.position.x - 3, y=state.player.position.y),
+            health=1,
+            cooldown=0,
+        )
+    )
+
+    # Make the player face the zombie
+    state.player.facing = Position(x=-1, y=0)
+
+    zombie_update_law = ZombieUpdateLaw(
+        max_chase_distance=4,
+        chase_player_probability=1.0,
+        chase_along_long_axis_probability=1.0,
+    )
+
+    state, event = zombie_update_law.apply(state, "")
+
+    assert isinstance(event, ZombieGaveChase)
+
+    # Now the zombie should be 2 tiles away, and one more movement will put
+    # it in attack range and it should attack the player.
+    state, event = zombie_update_law.apply(state, "")
+
+    assert isinstance(event, ZombieAttackedPlayer)
