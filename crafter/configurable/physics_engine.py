@@ -14,7 +14,7 @@ class WorldLaw(Protocol):
         """Return true if the law is applicable to the given state and action."""
         ...
 
-    def apply(self, state: WorldState, action: str) -> WorldState:
+    def apply(self, state: WorldState, action: str) -> tuple[WorldState, Event]:
         """Apply the law to the given state and action."""
         ...
 

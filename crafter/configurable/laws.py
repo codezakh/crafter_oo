@@ -624,3 +624,8 @@ class CowMovementLaw:
                         assert_never(direction)
 
         return state, CowMoved()
+
+    def likelihood(
+        self, state: WorldState, action: str, next_state: WorldState
+    ) -> float:
+        raise NotImplementedError("Likelihood not implemented for CowMovementLaw")
