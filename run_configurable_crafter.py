@@ -22,6 +22,9 @@ from crafter.configurable.laws import (
 )
 from crafter.state_export import WorldState
 from crafter import constants
+import imageio
+from typing import cast
+from numpy.typing import ArrayLike
 
 action_map = {
     "move_left": 0,
@@ -88,6 +91,7 @@ def main():
 
     # Create initial state
     state = initial_state(area=args.area)
+
     step = 0
 
     # Action mapping
@@ -118,6 +122,8 @@ def main():
     print("5-0: Craft items")
     print("ESC: Quit")
 
+    frames: list[np.ndarray] = []
+
     running = True
     while running:
         # Handle events
@@ -138,11 +144,16 @@ def main():
         obs = observation(state, render_size=(128, 128))
 
         # Convert to pygame surface
-        obs = np.transpose(obs, (1, 0, 2))  # Transpose for pygame
-        surface = pygame.surfarray.make_surface(obs)
+        obs_transposed = np.transpose(obs, (1, 0, 2))  # Transpose for pygame
+        surface = pygame.surfarray.make_surface(obs_transposed)
 
         # Scale to window size
         scaled_surface = pygame.transform.scale(surface, args.size)
+
+        # Convert scaled surface back to numpy array for video frames
+        scaled_array = pygame.surfarray.array3d(scaled_surface)
+        scaled_array = np.transpose(scaled_array, (1, 0, 2))  # Transpose back to normal
+        frames.append(scaled_array)
 
         # Display
         screen.blit(scaled_surface, (0, 0))
@@ -152,6 +163,8 @@ def main():
         clock.tick(30)
 
     pygame.quit()
+
+    imageio.mimsave("functional_crafter.mp4", cast(list[ArrayLike], frames), fps=30)
 
 
 if __name__ == "__main__":
