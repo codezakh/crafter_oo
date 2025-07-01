@@ -5,13 +5,25 @@ This module provides Pydantic models to represent the complete game state
 and utilities to export the state from a live game instance.
 """
 
-from typing import Dict, List, Optional, Tuple, Union, Any, cast, Literal, Annotated
+from typing import (
+    Dict,
+    List,
+    Optional,
+    Tuple,
+    Union,
+    Any,
+    cast,
+    Literal,
+    Annotated,
+    TypeVar,
+    Type,
+)
 import numpy as np
 from pydantic import BaseModel, Field
 import pickle
 import base64
 from functools import cached_property
-
+from typing_extensions import assert_never
 
 from . import objects
 from . import engine
@@ -113,6 +125,9 @@ class BaseObjectState(BaseModel):
             return np.array((0, np.sign(offset[1])))
 
 
+BaseObjectStateT = TypeVar("BaseObjectStateT", bound=BaseObjectState)
+
+
 class PlayerState(BaseObjectState):
     """Represents the player's state."""
 
@@ -211,6 +226,51 @@ class WorldState(BaseModel):
         default_factory=list, description="Event bus", repr=False
     )
 
+    @property
+    def update_range(self) -> int:
+        """The range around the player that will be updated on game ticks."""
+        return 2 * max(self.view)
+
+    def get_objects_in_update_range(
+        self,
+    ) -> list[
+        Union[
+            PlayerState,
+            CowState,
+            ZombieState,
+            SkeletonState,
+            ArrowState,
+            PlantState,
+            FenceState,
+        ]
+    ]:
+        """Return all objects in the update range."""
+        objects_in_range: list[
+            Union[
+                PlayerState,
+                CowState,
+                ZombieState,
+                SkeletonState,
+                ArrowState,
+                PlantState,
+                FenceState,
+            ]
+        ] = []
+        for obj in self.objects:
+            if obj.distance(self.player.position) <= self.update_range:
+                objects_in_range.append(obj)
+        return objects_in_range
+
+    def get_object_of_type_in_update_range(
+        self, obj_type: Type[BaseObjectStateT]
+    ) -> list[BaseObjectStateT]:
+        """Return all objects of a given type in the update range."""
+        return [
+            obj
+            for obj in self.get_objects_in_update_range()
+            if isinstance(obj, obj_type)
+        ]
+
     def get_tile(self, pos: Position) -> tuple[
         Optional[str],
         Optional[
@@ -241,11 +301,50 @@ class WorldState(BaseModel):
         """Get the tile targeted by the player."""
         return self.get_tile(self.player.position + self.player.facing)
 
+    def move_object(
+        self,
+        obj: BaseObjectState,
+        direction: np.ndarray | Literal["left", "right", "up", "down"],
+        walkable_materials: set[str],
+    ) -> bool:
+        """Move an object in the world."""
+        match direction:
+            case np.ndarray():
+                displacement = direction
+            case "left":
+                displacement = np.array((-1, 0))
+            case "right":
+                displacement = np.array((1, 0))
+            case "up":
+                displacement = np.array((0, -1))
+            case "down":
+                displacement = np.array((0, 1))
+            case _:
+                assert_never(direction)
+
+        material, occupant = self.get_tile(obj.position + displacement)
+        if material not in walkable_materials:
+            return False
+        if occupant is not None:
+            return False
+        obj.position = obj.position + displacement
+        return True
+
     @cached_property
     def random_state(self) -> np.random.RandomState:
         """Deserialize the random state."""
         state_bytes = base64.b64decode(self.serialized_random_state)
         return pickle.loads(state_bytes)
+
+    def random_direction(
+        self, direction_distribution: Optional[tuple[float, float, float, float]] = None
+    ) -> Literal["left", "right", "up", "down"]:
+        """Generate a random direction."""
+        if direction_distribution is None:
+            direction_distribution = (0.25, 0.25, 0.25, 0.25)
+        return self.random_state.choice(
+            ["left", "right", "up", "down"], p=direction_distribution
+        )
 
     def __eq__(self, other: Any) -> bool:
         if not isinstance(other, WorldState):

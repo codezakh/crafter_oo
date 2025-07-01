@@ -11,12 +11,13 @@ from ..state_export import (
     PlayerState,
     ArrowState,
 )
-from typing import Type, Optional, cast
+from typing import Type, Optional, cast, TypeVar
 from .physics_engine import WorldLaw, Event
 from dataclasses import dataclass
 from typing_extensions import assert_never
 from crafter import constants as crafter_constants
 from loguru import logger
+import numpy.typing as npt
 
 
 @dataclass
@@ -60,12 +61,6 @@ class MovementLaw:
         # Set the player's facing direction
         state.player.facing = Position(x=facing[0], y=facing[1])
 
-        # Before moving the player, we check if the target position is free
-        # target = Position(
-        #     x=state.player.position.x + facing[0], y=state.player.position.y + facing[1]
-        # )
-        # A position is free if it is not occupied by an object and the material is walkable
-        # material, obj = state.get_tile(target)
         material, obj = state.get_target_tile()
         if obj is not None:
             return state, NoOp()
@@ -154,29 +149,11 @@ class PlayerAttackLaw:
         # Damage done is whatever the damage of the strongest weapon is
         damage = max(damage_potential)
 
-        target = Position(
-            x=state.player.position.x + state.player.facing.x,
-            y=state.player.position.y + state.player.facing.y,
-        )
-
-        # A position is free if it is not occupied by an object and the material is walkable
-        maybe_object: Optional[
-            PlantState
-            | ZombieState
-            | SkeletonState
-            | FenceState
-            | CowState
-            | ArrowState
-            | PlayerState
-        ] = None
-        for obj in state.objects:
-            if obj.position.x == target.x and obj.position.y == target.y:
-                maybe_object = obj
-                break
-        else:
-            return state, NoOp()
+        material, maybe_object = state.get_target_tile()
 
         match maybe_object:
+            case None:
+                return state, NoOp()
             case ZombieState():
                 maybe_object.health = -damage
                 if maybe_object.health <= 0:
@@ -251,35 +228,10 @@ class ZombieUpdateLaw:
         self.zombie_attack_damage = zombie_attack_damage
         self.zombie_attack_cooldown = zombie_attack_cooldown
 
-    def get_zombies_in_range(self, state: WorldState) -> list[ZombieState]:
-        view_distance = max(state.view)
-        zombies: list[ZombieState] = []
-        for game_obj in state.objects:
-            if not isinstance(game_obj, ZombieState):
-                continue
-            zombies.append(game_obj)
-        zombies_in_range: list[ZombieState] = []
-        for zombie in zombies:
-            player_pos = state.player.position
-            if zombie.distance(player_pos) <= 2 * view_distance:
-                zombies_in_range.append(zombie)
-        return zombies_in_range
-
     def scope(self, state: WorldState, action: str) -> bool:
-        zombies_in_range = self.get_zombies_in_range(state)
+        zombies_in_range = state.get_object_of_type_in_update_range(ZombieState)
         if len(zombies_in_range) == 0:
             return False
-        return True
-
-    def move_zombie(
-        self, state: WorldState, zombie: ZombieState, vector: np.ndarray
-    ) -> bool:
-        material, occupant = state.get_tile(zombie.position + vector)
-        if material not in self.walkable_materials:
-            return False
-        if occupant is not None:
-            return False
-        zombie.position = zombie.position + vector
         return True
 
     def apply(
@@ -287,7 +239,7 @@ class ZombieUpdateLaw:
     ) -> tuple[WorldState, Optional[ZombieGaveChase | ZombieAttackedPlayer]]:
         state = state.model_copy(deep=True)
 
-        zombies_in_range = self.get_zombies_in_range(state)
+        zombies_in_range = state.get_object_of_type_in_update_range(ZombieState)
 
         events: list[ZombieGaveChase | ZombieAttackedPlayer] = []
         for zombie in zombies_in_range:
@@ -304,29 +256,14 @@ class ZombieUpdateLaw:
                     state.player.position,
                     chase_along_long_axis_roll_succeeded,
                 )
-                moved = self.move_zombie(state, zombie, chase_vector)
+                moved = state.move_object(zombie, chase_vector, self.walkable_materials)
                 if moved:
                     events.append(ZombieGaveChase())
             else:
                 # Move the zombie randomly
                 # Sample a random direction from the distribution
-                direction: Literal["left", "right", "up", "down"] = (
-                    state.random_state.choice(
-                        ["left", "right", "up", "down"],
-                        p=self.random_direction_distribution,
-                    )
-                )
-                match direction:
-                    case "left":
-                        self.move_zombie(state, zombie, np.array((-1, 0)))
-                    case "right":
-                        self.move_zombie(state, zombie, np.array((1, 0)))
-                    case "up":
-                        self.move_zombie(state, zombie, np.array((0, -1)))
-                    case "down":
-                        self.move_zombie(state, zombie, np.array((0, 1)))
-                    case _:
-                        assert_never(direction)
+                direction = state.random_direction(self.random_direction_distribution)
+                state.move_object(zombie, direction, self.walkable_materials)
 
             # The zombie should strike the player if it is close enough
             distance_to_player = zombie.distance(state.player.position)
@@ -563,65 +500,25 @@ class CowMovementLaw:
         walkable_materials: tuple[str, ...] = ("grass", "path", "sand"),
     ):
         self.move_probability = move_probability
-        self.move_direction_distribution = list(move_direction_distribution)
+        self.move_direction_distribution = move_direction_distribution
         self.walkable_materials = {_ for _ in walkable_materials}
 
     def scope(self, state: WorldState, action: str) -> bool:
-        cows_in_range = self.get_cows_in_range(state)
+        cows_in_range = state.get_object_of_type_in_update_range(CowState)
         if len(cows_in_range) == 0:
             return False
-        return True
-
-    def get_cows_in_range(self, state: WorldState) -> list[CowState]:
-        view_distance = max(state.view)
-        cows: list[CowState] = []
-        for game_obj in state.objects:
-            if not isinstance(game_obj, CowState):
-                continue
-            cows.append(game_obj)
-        cows_in_range: list[CowState] = []
-        for cow in cows:
-            player_pos = state.player.position
-            if cow.distance(player_pos) <= 2 * view_distance:
-                cows_in_range.append(cow)
-        return cows_in_range
-
-    def move_cow(
-        self,
-        state: WorldState,
-        cow: CowState,
-        direction: np.ndarray,
-    ) -> bool:
-        material, occupant = state.get_tile(cow.position + direction)
-        if material not in self.walkable_materials:
-            return False
-        if occupant is not None:
-            return False
-        cow.position = cow.position + direction
         return True
 
     def apply(self, state: WorldState, action: str) -> tuple[WorldState, CowMoved]:
         state = state.model_copy(deep=True)
 
-        cows_in_range = self.get_cows_in_range(state)
+        cows_in_range = state.get_object_of_type_in_update_range(CowState)
 
         for cow in cows_in_range:
             move_roll = state.random_state.uniform()
             if move_roll < self.move_probability:
-                direction = state.random_state.choice(
-                    ["left", "right", "up", "down"], p=self.move_direction_distribution
-                )
-                match direction:
-                    case "left":
-                        self.move_cow(state, cow, np.array((-1, 0)))
-                    case "right":
-                        self.move_cow(state, cow, np.array((1, 0)))
-                    case "up":
-                        self.move_cow(state, cow, np.array((0, -1)))
-                    case "down":
-                        self.move_cow(state, cow, np.array((0, 1)))
-                    case _:
-                        assert_never(direction)
+                direction = state.random_direction(self.move_direction_distribution)
+                state.move_object(cow, direction, self.walkable_materials)
 
         return state, CowMoved()
 
