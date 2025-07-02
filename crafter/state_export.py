@@ -327,7 +327,16 @@ class WorldState(BaseModel):
             return False
         if occupant is not None:
             return False
-        obj.position = obj.position + displacement
+        # Check whether the new position is in the world
+        new_position = obj.position + displacement
+        if (
+            new_position.x < 0
+            or new_position.x >= self.size[0]
+            or new_position.y < 0
+            or new_position.y >= self.size[1]
+        ):
+            return False
+        obj.position = new_position
         return True
 
     @cached_property
