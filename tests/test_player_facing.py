@@ -1,6 +1,6 @@
 import pytest
 from crafter import objects
-from tests.helpers import (
+from crafter.testing_helpers import (
     player_utils,
     world_utils,
     action_utils,

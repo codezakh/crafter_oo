@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from crafter import constants
 from crafter import objects
-from tests.helpers import (
+from crafter.testing_helpers import (
     player_utils,
     world_utils,
     action_utils,

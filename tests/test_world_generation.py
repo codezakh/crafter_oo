@@ -1,7 +1,12 @@
 import pytest
 import numpy as np
 from crafter import objects
-from tests.helpers import player_utils, world_utils, assertion_utils, game_utils
+from crafter.testing_helpers import (
+    player_utils,
+    world_utils,
+    assertion_utils,
+    game_utils,
+)
 
 
 def test_worldgen_center_region_is_grass(seeded_env_fixture):
