@@ -45,6 +45,11 @@ class Position(BaseModel):
         else:
             raise ValueError(f"Cannot add {type(other)} to Position")
 
+    def __eq__(self, other: Any) -> bool:
+        if not isinstance(other, Position):
+            return False
+        return self.x == other.x and self.y == other.y
+
 
 class Inventory(BaseModel):
     """Represents an object's inventory."""
