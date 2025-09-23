@@ -50,6 +50,10 @@ class Position(BaseModel):
             return False
         return self.x == other.x and self.y == other.y
 
+    def distance(self, other: "Position") -> int:
+        """Calculate the Manhattan distance between two positions."""
+        return abs(self.x - other.x) + abs(self.y - other.y)
+
 
 class Inventory(BaseModel):
     """Represents an object's inventory."""
@@ -309,6 +313,21 @@ class WorldState(BaseModel):
     def get_target_tile(self) -> tuple[Optional[str], Optional[BaseObjectState]]:
         """Get the tile targeted by the player."""
         return self.get_tile(self.player.position + self.player.facing)
+
+    def adjacent_to_player(
+        self,
+        entity: Union[
+            PlayerState,
+            CowState,
+            ZombieState,
+            SkeletonState,
+            ArrowState,
+            PlantState,
+            FenceState,
+        ],
+    ) -> bool:
+        """Check if an entity is adjacent to the player."""
+        return entity.position.distance(self.player.position) <= 1
 
     def move_object(
         self,
