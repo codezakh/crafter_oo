@@ -310,9 +310,18 @@ class WorldState(BaseModel):
         """Set the material of a tile in the world."""
         self.materials[pos.x][pos.y] = material
 
+    def set_material(self, x: int, y: int, material: str) -> None:
+        """Set the material of a tile in the world."""
+        self.set_tile_material(Position(x=x, y=y), material)
+
     def get_target_tile(self) -> tuple[Optional[str], Optional[BaseObjectState]]:
         """Get the tile targeted by the player."""
         return self.get_tile(self.player.position + self.player.facing)
+
+    def set_facing_material(self, material: str) -> None:
+        """Set the material the player is facing."""
+        target_position = self.player.position + self.player.facing
+        self.set_tile_material(target_position, material)
 
     def adjacent_to_player(
         self,
