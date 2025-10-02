@@ -376,6 +376,15 @@ class WorldState(BaseModel):
         obj.position = new_position
         return True
 
+    def remove_object(self, entity_id: int) -> None:
+        """Remove an object from the world."""
+        self.objects = [obj for obj in self.objects if obj.entity_id != entity_id]
+
+        # Also remove the object from the chunk state
+        for chunk in self.chunks:
+            if entity_id in chunk.objects:
+                chunk.objects.remove(entity_id)
+
     @cached_property
     def random_state(self) -> np.random.RandomState:
         """Deserialize the random state."""
