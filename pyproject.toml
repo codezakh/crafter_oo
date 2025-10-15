@@ -3,25 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "crafter"
-version = "1.8.3"
-description = "Open world survival game for reinforcement learning."
-readme = "README.md"
-license = {text = "MIT"}
-authors = [
-    {name = "Danijar Hafner", email = "mail@danijar.com"},
-]
-maintainers = [
-    {name = "Danijar Hafner", email = "mail@danijar.com"},
-]
-keywords = ["reinforcement-learning", "game", "survival", "open-world"]
-classifiers = [
-    "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Topic :: Games/Entertainment",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-]
+name = "crafter_oo"
+version = "0.0.0"
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
@@ -31,23 +14,12 @@ dependencies = [
     "ruamel.yaml",
 ]
 
-[project.optional-dependencies]
-gui = ["pygame"]
-
-[project.urls]
-Homepage = "http://github.com/danijar/crafter"
-Repository = "http://github.com/danijar/crafter"
-Documentation = "http://github.com/danijar/crafter"
-
-[project.scripts]
-crafter = "crafter.run_gui:main"
-
 [tool.hatch.build.targets.wheel]
-packages = ["crafter"]
+packages = ["crafter_oo"]
 
 [tool.hatch.build.targets.wheel.sources]
-"crafter" = "crafter"
+"crafter_oo" = "crafter_oo"
 
 [tool.hatch.build.targets.wheel.include]
-"crafter/data.yaml" = "crafter/data.yaml"
-"crafter/assets/*" = "crafter/assets/*" 
+"crafter_oo/data.yaml" = "crafter_oo/data.yaml"
+"crafter_oo/assets/*" = "crafter_oo/assets/*" 

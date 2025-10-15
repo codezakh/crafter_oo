@@ -1,6 +1,6 @@
 import argparse
 
-import crafter
+import crafter_oo
 import stable_baselines3
 
 parser = argparse.ArgumentParser()

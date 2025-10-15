@@ -10,7 +10,7 @@ import argparse
 import numpy as np
 import pygame
 
-from crafter.functional_env import initial_state, transition, observation
+from crafter_oo.functional_env import initial_state, transition, observation
 
 
 def main():

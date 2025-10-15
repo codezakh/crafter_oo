@@ -1,5 +1,5 @@
 import pytest
-import crafter
+import crafter_oo
 import numpy as np
 
 

@@ -7,8 +7,8 @@ import numpy as np
 from typing import List, Optional
 from unittest.mock import Mock
 
-from crafter import engine, objects, constants
-from crafter.state_export import (
+from crafter_oo import engine, objects, constants
+from crafter_oo.state_export import (
     Position,
     Inventory,
     Achievements,
@@ -135,7 +135,7 @@ class TestExportFunctions:
 
     def test_reconstruction_with_relationships(self):
         """Test that state reconstruction properly handles object relationships."""
-        from crafter.state_reconstruction import reconstruct_world_from_state
+        from crafter_oo.state_reconstruction import reconstruct_world_from_state
 
         # Create a world with player, zombie, and skeleton
         world = engine.World(
@@ -221,7 +221,7 @@ class TestExportFunctions:
 
     def test_complete_export_reconstruction_workflow(self):
         """Test the complete workflow: create world -> export -> reconstruct -> validate."""
-        from crafter.state_reconstruction import (
+        from crafter_oo.state_reconstruction import (
             reconstruct_world_from_state,
             validate_reconstruction,
         )

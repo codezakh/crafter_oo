@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
-from crafter import objects
-from crafter.testing_helpers import (
+from crafter_oo import objects
+from crafter_oo.testing_helpers import (
     player_utils,
     world_utils,
     action_utils,
@@ -19,7 +19,7 @@ def test_cow_can_move_randomly_across_seeds():
     moved_seeds = []
 
     for seed in seeds:
-        from crafter.env import Env
+        from crafter_oo.env import Env
 
         env = Env(seed=seed)
         env.reset()
@@ -464,7 +464,7 @@ def patch_mob_spawning(env):
 
 def clear_all_mobs(world):
     """Remove all mobs (Cow, Zombie, Skeleton) from the world."""
-    from crafter.objects import Cow, Zombie, Skeleton
+    from crafter_oo.objects import Cow, Zombie, Skeleton
 
     to_remove = [
         obj for obj in world.objects if isinstance(obj, (Cow, Zombie, Skeleton))

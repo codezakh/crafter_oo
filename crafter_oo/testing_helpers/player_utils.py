@@ -1,5 +1,5 @@
 import numpy as np
-from crafter import constants
+from crafter_oo import constants
 
 
 def set_player_position(player_obj, pos_tuple):

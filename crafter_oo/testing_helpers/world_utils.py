@@ -1,4 +1,4 @@
-from crafter import constants, objects
+from crafter_oo import constants, objects
 
 
 def set_tile_material(world_obj, pos_tuple, material_name_str):

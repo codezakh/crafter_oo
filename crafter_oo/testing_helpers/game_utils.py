@@ -1,4 +1,4 @@
-from crafter import constants
+from crafter_oo import constants
 
 
 def advance_steps(env_obj, num_steps, action_name_str="noop"):

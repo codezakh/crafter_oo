@@ -1,7 +1,7 @@
 import pytest
-from crafter.functional_env import initial_state
-from crafter.state_export import Position, WorldState, ZombieState, CowState
-from crafter.configurable.laws import (
+from crafter_oo.functional_env import initial_state
+from crafter_oo.state_export import Position, WorldState, ZombieState, CowState
+from crafter_oo.configurable import (
     MovementLaw,
     DieOnLavaLaw,
     PlayerMoved,
@@ -20,7 +20,7 @@ from crafter.configurable.laws import (
     CowMoved,
 )
 import rich
-from crafter import constants as crafter_constants
+from crafter_oo import constants as crafter_constants
 
 
 def test_movement_law():

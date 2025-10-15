@@ -15,7 +15,7 @@ from typing import Type, Optional, cast, TypeVar
 from .physics_engine import WorldLaw, Event
 from dataclasses import dataclass
 from typing_extensions import assert_never
-from crafter import constants as crafter_constants
+from crafter_oo import constants as crafter_constants
 from loguru import logger
 import numpy.typing as npt
 

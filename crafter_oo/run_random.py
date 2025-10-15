@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-import crafter
+import crafter_oo
 
 
 def main():

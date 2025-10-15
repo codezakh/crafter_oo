@@ -1,4 +1,4 @@
-from crafter import constants
+from crafter_oo import constants
 
 
 def perform_action(env_obj, action_name_str):

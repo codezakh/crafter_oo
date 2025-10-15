@@ -7,7 +7,7 @@ without the FunctionalEnv class wrapper.
 """
 
 import numpy as np
-from crafter.functional_env import (
+from crafter_oo.functional_env import (
     initial_state,
     transition_impure,
     observation,

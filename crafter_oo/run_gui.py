@@ -8,7 +8,7 @@ except ImportError:
   raise
 from PIL import Image
 
-import crafter
+import crafter_oo
 
 
 def main():

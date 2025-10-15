@@ -10,8 +10,8 @@ import argparse
 import numpy as np
 import pygame
 
-from crafter.functional_env import initial_state, observation
-from crafter.configurable.laws import (
+from crafter_oo.functional_env import initial_state, observation
+from crafter_oo.configurable import (
     MovementLaw,
     DieOnLavaLaw,
     PlayerAttackLaw,
@@ -20,8 +20,8 @@ from crafter.configurable.laws import (
     UpdateLifeStatsLaw,
     CowMovementLaw,
 )
-from crafter.state_export import WorldState
-from crafter import constants
+from crafter_oo.state_export import WorldState
+from crafter_oo import constants
 import imageio
 from typing import cast
 from numpy.typing import ArrayLike

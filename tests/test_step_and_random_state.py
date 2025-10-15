@@ -4,9 +4,9 @@ Tests for step count and random state handling in state export/import.
 
 import pytest
 import numpy as np
-from crafter import Env
-from crafter.state_export import export_world_state, export_world_state_to_dict
-from crafter.state_reconstruction import (
+from crafter_oo import Env
+from crafter_oo.state_export import export_world_state, export_world_state_to_dict
+from crafter_oo.state_reconstruction import (
     reconstruct_env_from_state,
     validate_reconstruction,
 )
@@ -97,7 +97,7 @@ def test_random_state_restoration():
     state = export_world_state(env._world, step_count=step_count, view=tuple(env._view))
 
     # Reconstruct world
-    from crafter.state_reconstruction import reconstruct_world_from_state
+    from crafter_oo.state_reconstruction import reconstruct_world_from_state
 
     reconstructed_world = reconstruct_world_from_state(state)
 

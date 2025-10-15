@@ -316,7 +316,7 @@ def reconstruct_world_with_helpers(
     Returns:
         A new World instance with the reconstructed state
     """
-    from crafter.testing_helpers import world_utils
+    from crafter_oo.testing_helpers import world_utils
 
     # Create new world
     world = engine.World(
@@ -419,7 +419,7 @@ def _restore_player_state_with_helpers(player: objects.Player, player_state) -> 
         player: The player object to restore
         player_state: The player's state representation
     """
-    from crafter.testing_helpers import player_utils
+    from crafter_oo.testing_helpers import player_utils
 
     # Use helpers to set inventory
     for item, amount in player_state.inventory.model_dump().items():

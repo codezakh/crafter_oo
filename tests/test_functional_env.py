@@ -9,12 +9,12 @@ and verifying that the state transitions work correctly.
 import numpy as np
 import time
 
-from crafter.functional_env import (
+from crafter_oo.functional_env import (
     initial_state,
 )
-from crafter import Env
-from crafter.state_export import export_world_state, WorldState
-from crafter.functional_env import transition
+from crafter_oo import Env
+from crafter_oo.state_export import export_world_state, WorldState
+from crafter_oo.functional_env import transition
 
 
 # Dump state dicts, excluding serialized_random_state, and sort objects by entity_id
